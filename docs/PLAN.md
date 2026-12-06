@@ -18,7 +18,7 @@ One self-hosted web app that hosts many browser games. Every game lives in its o
 | Password recovery | Optional recovery email per profile. Recommendation: build admin reset first; add email later (it needs an outgoing mail account in `.env`). Password vs 4-digit PIN still open. | Open |
 | Admin | One admin profile manages games and profiles. | Assumed; to confirm |
 | Shared services | Per-profile, per-game saves and high scores, through a small API in Wispwoods (SQLite). | Decided |
-| UI style | Immersive low-poly fantasy forest. Live Three.js scene behind 2D panels. See `docs/design/README.md`. | Decided |
+| UI style | Immersive low-poly fantasy nature. Live Three.js world behind 2D panels; each screen has its own place and the camera flies between them. See `docs/design/README.md` and `prototype/`. | Decided |
 | Frontend | JavaScript + Three.js | Decided (forced by the UI style) |
 | Backend | Small, light, single process, SQLite. Language not chosen yet. | Open |
 

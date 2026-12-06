@@ -10,7 +10,21 @@ An immersive, low-poly fantasy forest. The app is not a game itself, but it shou
 - **Background:** a live **Three.js** scene, flat-shaded low-poly (no textures), generated in code: trees, pines, rocks with moss, mushrooms, glowing crystals, a castle.
 - **Motion:** slow camera drift, swaying trees, blinking fireflies, slight mouse parallax. Each screen has its own camera position (the profile picker in a clearing; the library further down the path).
 - **UI:** normal 2D HTML panels floating over the scene: dark translucent "forest glass" with a faint warm border, so text stays sharp and readable.
-- **Performance:** rendering runs on the viewer's device, not the server. The scene **pauses while a game is playing**. A "reduce motion / still background" setting, also chosen automatically on weak devices or when the system asks for reduced motion, swaps in a static image.
+- **Performance:** rendering runs on the viewer's device, not the server. The scene **pauses while a game is playing**. Motion is on by default (the user's choice); a "Motion" switch freezes the world. A fallback for very weak devices is still to decide.
+
+## Places and camera flights
+
+Working prototype: `prototype/index.html`. Each screen has its own place in one large world; changing screens flies the camera up over the treetops, across the land and down into the next place (2–4 s, eased). Sky, fog and light blend by position on the way. The place name fades in on arrival.
+
+| Screen | Place | Mood |
+| --- | --- | --- |
+| Who's playing | Firefly Glade | Dusk forest clearing, path, wisps, fireflies |
+| Library / play | Crystal Hollow | Night; giant glowing mushrooms, crystal spires, rising spores |
+| Manage | Highwatch Keep | Golden hour; mountains, pines, snow, castle, waterfall |
+| Add game | Skyfall Isles | Bright lake, floating islands with waterfalls |
+| Create profile | Emberleaf Vale | Autumn woods, falling leaves, stone circle |
+
+Motion is on by default, with a switch to turn it off.
 
 ## Tokens (from the concept screens)
 

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wispwoods prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, enchanted, family-friendly; a menu you walk into, not a game.
+   IDEA: a forest clearing at dusk where each game is a lantern-lit stone on the path.
+   PICTURE: live low-poly Three.js forest (wisps, fireflies, crystals, a far castle) behind everything.
+   COLOUR+TYPE: deep forest #12241C, firefly amber, moss, crystal violet; Cinzel display + Nunito body.
+   LAYOUT: floating forest-glass panels; camera glides to a new spot for each screen. */
+:root{color-scheme:dark;--bg:#12241C;--panel:rgba(14,26,22,.74);--panel2:rgba(8,18,15,.6);--line:rgba(255,233,180,.17);--ink:#F3EEDD;--mut:#D6D0BA;--mut2:#B9B39D;--amber:#FFC86B;--moss:#BFE39A;--bad:#FFB4A0;--onamber:#1B2A22}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+</style>
+</head>
+<body>
+<style>
+#bg{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;background:linear-gradient(#183540,#3d6a66 60%,#1e3d26)}
+#shade{position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(8,18,15,.5),rgba(8,18,15,.05) 35%,rgba(8,18,15,.15) 60%,rgba(8,18,15,.7));transition:background .6s}
+body.dim #shade{background:rgba(8,18,15,.45)}
+#ui{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;justify-content:center;white-space:nowrap}
+.btn:hover{border-color:rgba(255,233,180,.4)}
+.btn.pri{background:var(--amber);color:var(--onamber);border:0;box-shadow:0 0 24px rgba(255,200,107,.3)}
+.btn.pri:hover{background:#FFD68C}
+.btn.bad{background:transparent;color:var(--bad);border-color:rgba(255,140,110,.45)}
+.btn[disabled]{opacity:.5;cursor:default}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:14px;font-weight:700;color:var(--mut)}
+.inp{height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(8,18,15,.6);font-size:16px;width:100%}
+.inp:focus{border-color:var(--amber);outline:none}
+.hint{font-size:13px;color:var(--mut2);line-height:1.5}
+.wrap{width:100%;max-width:1200px;margin:0 auto;padding:0 20px}
+.hidden{display:none!important}
+#place{position:fixed;right:16px;bottom:10px;z-index:3;font:700 15px Cinzel,serif;letter-spacing:2px;color:var(--ink);text-shadow:0 2px 8px rgba(0,0,0,.7);opacity:0;transform:translateY(6px);transition:opacity .8s,transform .8s;pointer-events:none}
+#place.show{opacity:1;transform:none}#place.gone{display:none}
+.proto{position:fixed;left:12px;bottom:10px;z-index:3;font-size:12px;color:var(--mut);background:rgba(8,18,15,.7);padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
+</style>
+
+<canvas id="bg" aria-hidden="true"></canvas>
+<div id="shade"></div>
+<div id="place" aria-live="polite"></div>
+<div class="proto">Prototype: profiles, games and GitHub checks are simulated in this page</div>
+
+<div id="ui">
+
+<style>
+#top{position:sticky;top:0;z-index:2;padding:14px 0}
+#top .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:8px 10px 8px 16px}
+.logo{display:flex;align-items:center;gap:10px;font-family:Cinzel,serif;font-weight:700;font-size:22px;letter-spacing:2px;background:none;border:0;cursor:pointer;padding:6px 0}
+.nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.nav button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 0;font-weight:700;font-size:15px;color:var(--mut);cursor:pointer}
+.nav button.on{color:var(--ink);border-color:var(--amber)}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:rgba(8,18,15,.55);width:220px}
+.search input{border:0;background:none;outline:none;width:100%;font-size:15px}
+.mini{--c:#E9B949;width:44px;height:44px;position:relative;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border:0;cursor:pointer;background:conic-gradient(color-mix(in srgb,var(--c),#fff 30%) 0 60deg,var(--c) 60deg 120deg,color-mix(in srgb,var(--c),#000 30%) 120deg 240deg,color-mix(in srgb,var(--c),#000 12%) 240deg 300deg,color-mix(in srgb,var(--c),#fff 40%) 300deg);font:700 14px Cinzel,serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+@media(max-width:700px){.search{width:100%}.tools{width:100%}}
+</style>
+<header id="top" class="hidden">
+  <div class="wrap"><div class="bar panel">
+    <div class="nav">
+      <button class="logo" data-go="library" aria-label="Wispwoods home"><svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true"><polygon points="15,2 27,10 15,14" fill="#9BD06B"/><polygon points="15,2 3,10 15,14" fill="#C4E98E"/><polygon points="3,10 15,14 15,28" fill="#6FAE4E"/><polygon points="27,10 15,14 15,28" fill="#4F8F42"/></svg>WISPWOODS</button>
+      <button data-go="library" id="navLib">Library</button>
+      <button data-go="manage" id="navMan">Manage</button>
+    </div>
+    <div class="tools">
+      <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9B39D" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search games" aria-label="Search games"></label>
+      <button class="btn" id="motionBtn" aria-pressed="false" title="Still background">Motion: on</button>
+      <button class="mini" id="me" aria-label="Switch profile"></button>
+    </div>
+  </div></div>
+</header>
+
+<style>
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;padding:40px 20px 70px;text-align:center}
+.bigtitle{font-size:clamp(38px,6vw,62px);text-shadow:0 4px 18px rgba(0,0,0,.55)}
+.profiles{display:flex;flex-wrap:wrap;justify-content:center;gap:30px}
+.ptile{background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:12px;padding:6px}
+.gemwrap{position:relative;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45));transition:transform .2s}
+.ptile:hover .gemwrap,.ptile:focus-visible .gemwrap{transform:translateY(-6px) scale(1.04)}
+.gem{--c:#E9B949;width:136px;height:150px;position:relative;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:conic-gradient(color-mix(in srgb,var(--c),#fff 32%) 0 60deg,color-mix(in srgb,var(--c),#fff 6%) 60deg 120deg,color-mix(in srgb,var(--c),#000 28%) 120deg 180deg,color-mix(in srgb,var(--c),#000 44%) 180deg 240deg,color-mix(in srgb,var(--c),#000 14%) 240deg 300deg,color-mix(in srgb,var(--c),#fff 42%) 300deg)}
+.gem::after{content:"";position:absolute;inset:25%;clip-path:inherit;background:color-mix(in srgb,var(--c),#fff 14%)}
+.gem b{position:absolute;inset:0;display:grid;place-items:center;z-index:1;font:700 34px Cinzel,serif;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+.gem.add{background:rgba(14,26,22,.6)}.gem.add::after{display:none}
+.badge{position:absolute;top:-4px;right:-14px;font-size:11px;font-weight:700;letter-spacing:1px;padding:3px 8px;border-radius:6px;background:var(--onamber);color:var(--amber);border:1px solid rgba(255,200,107,.5)}
+.pill{font-size:17px;font-weight:700;padding:5px 14px;border-radius:999px;background:rgba(14,26,22,.7);border:1px solid var(--line)}
+.modal{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;background:rgba(5,12,10,.55)}
+.modal .box{width:100%;max-width:400px;padding:26px;display:flex;flex-direction:column;gap:16px;align-items:stretch;text-align:left}
+</style>
+<section id="v-picker" class="center hidden">
+  <h1 class="bigtitle">Who's playing?</h1>
+  <div class="profiles" id="plist"></div>
+  <p class="pill" style="font-size:15px;font-weight:600;margin:0">Each profile keeps its own saves and high scores.</p>
+</section>
+
+<div id="login" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lgName">
+  <form class="box panel" id="lgForm">
+    <div style="display:flex;align-items:center;gap:14px"><div class="gemwrap"><div class="gem" id="lgGem" style="width:64px;height:72px"><b style="font-size:20px"></b></div></div><h2 id="lgName" style="font-size:28px"></h2></div>
+    <div class="field"><label for="lgPw">Password</label><input class="inp" id="lgPw" type="password" autocomplete="current-password"></div>
+    <p class="hint" style="margin:0">Prototype: any password works.</p>
+    <p class="hint hidden" id="lgErr" style="margin:0;color:var(--bad)">Type your password.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" type="submit">Sign in</button><button class="btn" type="button" id="lgCancel">Cancel</button></div>
+    <details class="hint"><summary style="cursor:pointer;color:var(--amber);font-weight:700">Forgot password?</summary><p style="margin:8px 0 0">If this profile has a recovery email, a reset link is sent there. Otherwise an admin resets it from Manage → Profiles.</p></details>
+  </form>
+</div>
+
+<style>
+.lib{padding:150px 0 70px;display:flex;flex-direction:column;gap:34px}
+.hero{max-width:560px;padding:26px 28px;display:flex;flex-direction:column;gap:12px}
+.eyebrow{font-size:13px;font-weight:700;color:var(--amber);letter-spacing:1.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.card{text-align:left;padding:0;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;box-shadow:0 16px 30px rgba(0,0,0,.35);transition:transform .2s,border-color .2s}
+.card:hover,.card:focus-visible{transform:translateY(-4px);border-color:rgba(255,200,107,.5)}
+.thumb{height:140px;display:block;width:100%}
+.card .tx{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(155,208,107,.16);color:var(--moss)}
+.empty{padding:28px;text-align:center}
+</style>
+<section id="v-library" class="hidden"><div class="wrap lib">
+  <div id="hero"></div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="font-size:28px;text-shadow:0 2px 10px rgba(0,0,0,.5)">All games</h2><span class="hint" style="color:var(--mut)">Recently played first</span></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div></section>
+
+<style>
+.play{flex:1;display:flex;flex-direction:column;gap:16px;padding:0 20px 24px}
+.pbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:8px 10px}
+.pmain{flex:1;display:flex;flex-wrap:wrap;gap:16px}
+.stage{flex:999 1 620px;min-height:460px;position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,233,180,.25);box-shadow:0 20px 50px rgba(0,0,0,.5);background:#1d3b42}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.side{flex:1 1 280px;display:flex;flex-direction:column;gap:16px}
+.side .panel{padding:18px;display:flex;flex-direction:column;gap:10px}
+.srow{display:flex;align-items:center;gap:10px;font-size:15px}
+.srow .r{width:18px;color:var(--mut2)}.srow .n{flex:1}.srow .s{font-weight:700;font-variant-numeric:tabular-nums}
+.chip{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.saved{color:var(--moss);font-weight:700;font-size:14px}
+</style>
+<section id="v-play" class="hidden"><div class="play">
+  <div class="pbar panel">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><button class="btn" data-go="library">← Library</button><h1 id="pTitle" style="font-size:22px"></h1><span class="hint" id="pVer"></span></div>
+    <div style="display:flex;align-items:center;gap:12px"><span class="saved" id="pSaved" aria-live="polite"></span><button class="btn" id="fsBtn" aria-label="Fullscreen">⤢ Fullscreen</button></div>
+  </div>
+  <div class="pmain">
+    <div class="stage" id="stage"><canvas id="gcv"></canvas></div>
+    <div class="side">
+      <div class="panel"><h2 style="font-size:17px">Family high scores</h2><div id="scores"></div></div>
+      <div class="panel"><h2 style="font-size:17px">Your save</h2><p class="hint" style="margin:0">Stored on your profile, so it follows you to any device on the tailnet.</p><p style="margin:0;font-size:14px;color:var(--mut)" id="saveInfo"></p><button class="btn bad" id="resetSave" style="align-self:flex-start">Reset my progress</button></div>
+      <p class="hint" style="margin:0">In the real app the world behind pauses while a game runs.</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.man{padding:30px 0 70px;display:flex;flex-direction:column;gap:22px}
+.tbl{overflow-x:auto}
+table{width:100%;min-width:760px;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut2);font-weight:700;padding:12px 16px}
+td{padding:14px 16px;border-top:1px solid rgba(255,233,180,.08);vertical-align:middle}
+.st{font-size:13px;font-weight:700;padding:4px 10px;border-radius:6px;white-space:nowrap}
+.st.ok{background:rgba(91,227,161,.14);color:#8FEBBE}.st.up{background:rgba(255,200,107,.16);color:var(--amber)}.st.busy{background:rgba(142,124,240,.2);color:#C9C0FF}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--mut)}
+</style>
+<section id="v-manage" class="hidden"><div class="wrap man">
+  <div style="display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:flex-end">
+    <div><h1 style="font-size:36px;text-shadow:0 2px 10px rgba(0,0,0,.5)">Manage</h1><p class="hint" style="margin:6px 0 0;color:var(--mut)">Admins only. Wispwoods checks GitHub for new releases every night, or when you ask.</p></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="checkAll">⟳ Check for updates</button><button class="btn pri" data-go="add">+ Add game</button></div>
+  </div>
+  <div class="panel tbl"><table><thead><tr><th>Game</th><th>Repo</th><th>Installed</th><th>Status</th><th style="text-align:right">Actions</th></tr></thead><tbody id="gRows"></tbody></table></div>
+  <h2 style="font-size:24px;margin-top:10px;text-shadow:0 2px 10px rgba(0,0,0,.5)">Profiles</h2>
+  <div class="panel tbl"><table><thead><tr><th>Profile</th><th>Role</th><th>Recovery email</th><th style="text-align:right">Actions</th></tr></thead><tbody id="pRows"></tbody></table></div>
+</div></section>
+
+<style>
+.add{padding:30px 0 70px;max-width:760px;display:flex;flex-direction:column;gap:20px}
+.checks{padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.ck{display:flex;gap:12px;align-items:center;font-size:15px}.ck i{font-style:normal;width:20px;text-align:center}.ck .d{margin-left:auto;color:var(--mut2);font-size:14px}
+.prev{display:flex;flex-wrap:wrap;overflow:hidden}
+.prev .thumb{flex:0 0 220px;height:auto;min-height:140px;width:220px}
+</style>
+<section id="v-add" class="hidden"><div class="wrap add">
+  <button class="btn" data-go="manage" style="align-self:flex-start">← Back to Manage</button>
+  <h1 style="font-size:36px;text-shadow:0 2px 10px rgba(0,0,0,.5)">Add a game</h1>
+  <form id="addForm" class="field"><label for="url">GitHub repo URL</label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><input class="inp mono" id="url" style="flex:1 1 320px;font-size:15px;color:var(--ink)" placeholder="https://github.com/owner/repo" value="https://github.com/mscottwhit12-hub/crystal-caverns"><button class="btn" type="submit">Check repo</button></div>
+  </form>
+  <div id="addOut"></div>
+</div></section>
+
+<section id="v-create" class="center hidden">
+  <form id="cForm" class="panel" style="width:100%;max-width:820px;padding:28px;display:flex;flex-wrap:wrap;gap:36px;text-align:left">
+    <div style="flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;margin:0 auto">
+      <div class="gemwrap"><div class="gem" id="cGem"><b></b></div></div>
+      <div id="sw" style="display:grid;grid-template-columns:repeat(3,44px);gap:10px" role="radiogroup" aria-label="Profile colour"></div>
+    </div>
+    <div style="flex:1 1 320px;display:flex;flex-direction:column;gap:16px">
+      <h1 style="font-size:36px">New profile</h1>
+      <div class="field"><label for="cName">Name</label><input class="inp" id="cName" maxlength="16" required></div>
+      <div class="field"><label for="cPw">Password</label><input class="inp" id="cPw" type="password" autocomplete="new-password"></div>
+      <div class="field"><label for="cEm">Recovery email <span style="font-weight:400;color:var(--mut2)">(optional)</span></label><input class="inp" id="cEm" type="email" placeholder="name@example.com"><span class="hint">Only used to send a reset link. Never shown on the profile screen.</span></div>
+      <p class="hint hidden" id="cErr" style="color:var(--bad);margin:0"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" type="submit">Create profile</button><button class="btn" type="button" data-go="picker">Cancel</button></div>
+    </div>
+  </form>
+</section>
+
+<div id="confirm" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cfT">
+  <div class="box panel"><h2 id="cfT" style="font-size:24px"></h2><p id="cfB" style="margin:0;color:var(--mut)"></p><label class="hint" id="cfKeepL" style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="cfKeep" checked style="width:18px;height:18px;accent-color:#FFC86B"> Keep saves and high scores</label><div style="display:flex;gap:10px"><button class="btn bad" id="cfOk">Remove</button><button class="btn" id="cfNo">Cancel</button></div></div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+/* ---------- state ---------- */
+const COLORS=['#E9B949','#3FB8C9','#D9683A','#8E7CF0','#5BC98A','#E77FB3'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fresh=()=>({
+  profiles:[{id:'p1',name:'Player 1',color:'#E9B949',admin:true,email:true},{id:'p2',name:'Player 2',color:'#3FB8C9'},{id:'p3',name:'Player 3',color:'#D9683A'},{id:'p4',name:'Player 4',color:'#8E7CF0'}],
+  games:[
+    {id:'slot-1',name:'Game slot 1',desc:'Empty. A game added from GitHub will live here.',repo:'(none yet)',ver:'0.0.0',latest:'0.0.0',feat:['Empty slot'],engine:'none',pal:['#2D5A5E','#4F8A47','#3F7A45','#E9B949']},
+    {id:'slot-2',name:'Game slot 2',desc:'Empty. A game added from GitHub will live here.',repo:'(none yet)',ver:'0.0.0',latest:'0.0.0',feat:['Empty slot'],engine:'none',pal:['#24434F','#2C8794','#1F5F6A','#9FF5FF']},
+    {id:'slot-3',name:'Game slot 3',desc:'Empty. A game added from GitHub will live here.',repo:'(none yet)',ver:'0.0.0',latest:'0.0.0',feat:['Empty slot'],engine:'none',pal:['#3A2E5C','#6C5BD0','#4E3FA8','#C9C0FF']},
+    {id:'slot-4',name:'Game slot 4',desc:'Empty. A game added from GitHub will live here.',repo:'(none yet)',ver:'0.0.0',latest:'0.0.0',feat:['Empty slot'],engine:'none',pal:['#5C3A26','#D9783A','#A9532C','#FFD98A']}
+  ],
+  scores:{},saves:{},recent:[]
+});
+let S;
+try{S=JSON.parse(localStorage.getItem('wispwoods-proto-3'))}catch(e){}
+if(!S||!S.profiles)S=fresh();
+const persist=()=>{try{localStorage.setItem('wispwoods-proto-3',JSON.stringify(S))}catch(e){}};
+let me=null,view='picker',current=null,stopGame=null;
+const $=id=>document.getElementById(id);
+const prof=id=>S.profiles.find(p=>p.id===id);
+
+/* ---------- 3D world: five low-poly places, camera flies between them ---------- */
+const W3={ok:false,paused:false,still:false,goTo(){},onArrive(){}};
+if(window.THREE)try{
+  const T=THREE,cv=$('bg');
+  const R=new T.WebGLRenderer({canvas:cv,antialias:true});
+  R.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+  const scene=new T.Scene();scene.fog=new T.Fog(0x3d6a66,45,330);
+  const cam=new T.PerspectiveCamera(55,1,.1,2600);
+  let seed=11;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+  const rnd=(a,b)=>a+rand()*(b-a),pick=a=>a[Math.floor(rand()*a.length)];
+  const C=h=>new T.Color(h);
+  const ss=(a,b,x)=>{const k=Math.max(0,Math.min(1,(x-a)/(b-a)));return k*k*(3-2*k)};
+  const gs=(x,z,c,s)=>Math.exp(-((x-c[0])**2+(z-c[1])**2)/(2*s*s));
+
+  /* places */
+  const B={
+    glade:{c:[0,0],s:95,name:'Firefly Glade',fog:0x3d6a66,top:0x122733,hor:0x5a8a7e,glow:0xe8b26a,hs:0xcfe8d8,hg:0x24402c,sun:0xffd29a,si:1.05,ground:[0x4f8a47,0x467f40,0x3f7a45,0x568f45]},
+    hollow:{c:[0,-340],s:110,name:'Crystal Hollow',fog:0x2c2858,top:0x0b0a22,hor:0x3b3577,glow:0x7fe9ff,hs:0x9c94ff,hg:0x1a1838,sun:0x9fd8ff,si:.55,ground:[0x2e2a5a,0x3a3470,0x27304f,0x34407a]},
+    high:{c:[330,-170],s:120,name:'Highwatch Keep',fog:0xa8927a,top:0x3a5a80,hor:0xe6b98a,glow:0xffd08a,hs:0xffe6c4,hg:0x4a4a3a,sun:0xffc98a,si:1.2,ground:[0x6f8a4a,0x7c9150,0x5f7a44,0x8a9a5a]},
+    vale:{c:[-330,-170],s:110,name:'Emberleaf Vale',fog:0xb07a5a,top:0x4a2e48,hor:0xf0a070,glow:0xffc070,hs:0xffd8b0,hg:0x5a3a22,sun:0xffb070,si:1,ground:[0xc9a13e,0xb88d36,0xd2a94a,0x9a7a30]},
+    isles:{c:[0,330],s:120,name:'Skyfall Isles',fog:0xa8d4dc,top:0x4a8ac0,hor:0xd8eef0,glow:0xfff2c0,hs:0xe8f6ff,hg:0x4a7a6a,sun:0xfff0d0,si:1.1,ground:[0x6fae6a,0x5e9e5a,0x7fbf72,0x4f8f52]}
+  };
+  const BK=Object.keys(B),LAKE=-4,CAST=[372,-232];
+  const pathX=z=>Math.sin(z*.045)*7;
+  function hgt(x,z){
+    let h=Math.sin(x*.025)*4+Math.cos(z*.022)*4+Math.sin((x-z)*.06)*1.3;
+    h*=1-.85*gs(x,z,[0,0],70);
+    h+=gs(x,z,B.high.c,130)*(18+28*Math.abs(Math.sin(x*.045)*Math.cos(z*.04)))+gs(x,z,CAST,35)*45;
+    h-=gs(x,z,B.hollow.c,90)*14;
+    h+=gs(x,z,B.vale.c,120)*Math.sin(x*.08)*Math.cos(z*.07)*5;
+    h-=gs(x,z,B.isles.c,130)*16;
+    return h;
+  }
+  const faceCol=(geo,fn)=>{geo=geo.toNonIndexed();const p=geo.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i+=3){const col=fn((p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,(p.getY(i)+p.getY(i+1)+p.getY(i+2))/3,(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3);for(let k=0;k<3;k++){c[(i+k)*3]=col.r;c[(i+k)*3+1]=col.g;c[(i+k)*3+2]=col.b}}geo.setAttribute('color',new T.BufferAttribute(c,3));geo.computeVertexNormals();return geo};
+
+  /* sky: faceted dome recoloured as you travel */
+  const skyGeo=new T.SphereGeometry(1300,22,14).toNonIndexed();
+  const sp=skyGeo.attributes.position,sc=new Float32Array(sp.count*3);skyGeo.setAttribute('color',new T.BufferAttribute(sc,3));
+  const faces=[];for(let i=0;i<sp.count;i+=3)faces.push([new T.Vector3((sp.getX(i)+sp.getX(i+1)+sp.getX(i+2))/3,(sp.getY(i)+sp.getY(i+1)+sp.getY(i+2))/3,(sp.getZ(i)+sp.getZ(i+1)+sp.getZ(i+2))/3).normalize(),rnd(-.02,.02)]);
+  const sunDir=new T.Vector3(.45,.14,-1).normalize(),tc=new T.Color();
+  const paintSky=(top,hor,glow)=>{faces.forEach(([v,j],f)=>{tc.copy(hor).lerp(top,Math.max(0,Math.min(1,(v.y+.05)/.6)));tc.lerp(glow,Math.max(0,v.dot(sunDir))**6*.8);tc.offsetHSL(0,0,j);for(let k=0;k<3;k++){const o=(f*3+k)*3;sc[o]=tc.r;sc[o+1]=tc.g;sc[o+2]=tc.b}});skyGeo.attributes.color.needsUpdate=true};
+  const sky=new T.Mesh(skyGeo,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,fog:false}));scene.add(sky);
+  const hemi=new T.HemisphereLight(0xcfe8d8,0x24402c,.75);scene.add(hemi);
+  const sun=new T.DirectionalLight(0xffd29a,1.05);sun.position.set(60,45,-160);scene.add(sun);
+  const fill=new T.DirectionalLight(0x8fb8c8,.3);fill.position.set(-40,30,60);scene.add(fill);
+
+  /* stations (where the camera rests for each screen) and clear sight-lines */
+  const clear=[],clr=(x,z,r)=>clear.push([x,z,r]),isFree=(x,z)=>!clear.some(c=>Math.hypot(x-c[0],z-c[1])<c[2]);
+  const S3={};
+  const station=(v,b,px,pz,dy,lx,lz,ly)=>{const p=new T.Vector3(px,Math.max(hgt(px,pz)+dy,LAKE+6),pz),l=new T.Vector3(lx,hgt(lx,lz)+ly,lz);S3[v]={b,p,l};for(let i=0;i<=6;i++){const q=p.clone().lerp(l,i/6);clr(q.x,q.z,7+i*1.4)}};
+  station('picker','glade',0,24,3.4,0,-6,3);clr(0,16,11);
+  station('library','hollow',-12,-288,7,6,-352,7);
+  station('create','vale',-300,-148,3.5,-330,-172,3);clr(-330,-172,15);
+  station('manage','high',300,-148,10,CAST[0],CAST[1],12);
+  station('add','isles',0,424,5,0,330,22);
+  S3.play=S3.library;
+
+  /* ground */
+  const gp=new T.PlaneGeometry(1150,1150,180,180);gp.rotateX(-Math.PI/2);
+  const pa=gp.attributes.position;for(let i=0;i<pa.count;i++)pa.setY(i,hgt(pa.getX(i),pa.getZ(i))+rnd(-.35,.35));
+  const ground=faceCol(gp,(x,y,z)=>{
+    if(y<LAKE+.8&&gs(x,z,B.isles.c,150)>.2)return C(0xd8c890).offsetHSL(0,0,rnd(-.03,.03));
+    if(Math.abs(x-pathX(z))<2.2&&z<30&&z>-90)return C(0x8f8d62).offsetHSL(0,0,rnd(-.04,.03));
+    const wh=gs(x,z,B.high.c,150);
+    if(wh>.15&&y>46)return C(0xeef2f2).offsetHSL(0,0,rnd(-.03,0));
+    if(wh>.15&&y>28)return C(pick([0x7a7f80,0x6a7072,0x8a8f8c])).offsetHSL(0,0,rnd(-.03,.03));
+    let tot=0;const ws=BK.map(k=>{const w=gs(x,z,B[k].c,B[k].s*1.35)+1e-6;tot+=w;return w});
+    let r=rand()*tot,i=0;while(i<ws.length-1&&r>ws[i]){r-=ws[i];i++}
+    return C(pick(B[BK[i]].ground)).offsetHSL(0,0,rnd(-.035,.035))});
+  scene.add(new T.Mesh(ground,new T.MeshPhongMaterial({vertexColors:true,flatShading:true,shininess:0})));
+
+  /* instanced batches (few draw calls for thousands of objects) */
+  const G={ico:new T.IcosahedronGeometry(1,0),cone:new T.ConeGeometry(1,1,6),cyl:new T.CylinderGeometry(.6,1,1,5),dode:new T.DodecahedronGeometry(1,0),oct:new T.OctahedronGeometry(1,0),box:new T.BoxGeometry(1,1,1),hex:new T.CylinderGeometry(1,1,1,6),cap:new T.ConeGeometry(1,1,8)};
+  const dummy=new T.Object3D();
+  const batch=(geo,mat)=>{const L=[];return{add(x,y,z,sx,sy,sz,col,ry,rx,rz){L.push([x,y,z,sx,sy,sz,col,rx||0,ry==null?rand()*6:ry,rz||0])},build(){if(!L.length)return;const m=new T.InstancedMesh(geo,mat,L.length);L.forEach((a,i)=>{dummy.position.set(a[0],a[1],a[2]);dummy.scale.set(a[3],a[4],a[5]);dummy.rotation.set(a[7],a[8],a[9]);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,C(a[6]))});m.instanceMatrix.needsUpdate=true;scene.add(m)}}};
+  const flatM=()=>new T.MeshPhongMaterial({flatShading:true,shininess:0});
+  const glowM=e=>new T.MeshPhongMaterial({flatShading:true,shininess:60,emissive:e});
+  const BT={trunk:batch(G.cyl,flatM()),ico:batch(G.ico,flatM()),cone:batch(G.cone,flatM()),rock:batch(G.dode,flatM()),box:batch(G.box,flatM()),cry:batch(G.oct,glowM(0x2a1d70)),cap:batch(G.cap,glowM(0x1c2c55)),stem:batch(G.cyl,flatM()),shroom:batch(G.cone,flatM())};
+  const pine=(x,z,y,h,c)=>{BT.trunk.add(x,y+h*.12,z,.3,h*.25,.3,0x4a3428);for(let k=0;k<3;k++){const w=h*(.32-k*.07);BT.cone.add(x,y+h*(.32+k*.22),z,w,h*.42,w,c[k%2])}};
+  const tree=(x,z,y,r,p,trunk)=>{BT.trunk.add(x,y+r*.75,z,.32,r*1.5,.32,trunk||0x5a3b2a);BT.ico.add(x,y+r*1.9,z,r,r*.9,r,p[0],rand()*6,rand()*3);BT.ico.add(x+r*.5,y+r*1.6,z+r*.3,r*.65,r*.6,r*.65,p[1])};
+  const rock=(x,z,y,s,c)=>BT.rock.add(x,y+s*.3,z,s,s*.7,s,c,rand()*6,rand()*3);
+  const crys=(x,z,y,s,c)=>{for(let k=0;k<4;k++)BT.cry.add(x+rnd(-1,1)*s,y+.5*s,z+rnd(-1,1)*s,rnd(.25,.45)*s,rnd(.9,1.7)*s,rnd(.25,.45)*s,c,rand()*3,rnd(-.4,.4),rnd(-.4,.4))};
+  const mush=(x,z,y,s,c)=>{BT.stem.add(x,y+s*.6,z,s*.18,s*1.2,s*.18,0xe9e1cc);BT.shroom.add(x,y+s*1.3,z,s*.6,s*.5,s*.6,c)};
+  const scatter=(b,R,n,fn)=>{const c=B[b].c;let k=0,g=0;while(k<n&&g++<n*25){const a=rand()*6.283,r=Math.sqrt(rand())*R,x=c[0]+Math.cos(a)*r,z=c[1]+Math.sin(a)*r;if(!isFree(x,z))continue;if(fn(x,z,hgt(x,z))!==false)k++}};
+  const GREEN=[[0x8cc152,0x5e9e4f],[0x5e9e4f,0x3f7a45],[0x4f8f42,0x2f6a3a]],AUT=[[0xf0a24e,0xd9783a],[0xe9c85a,0xc9a13e],[0xc8452f,0x9a3424],[0xf2c46a,0xd99a3a]],PINE=[[0x4c8a4a,0x33663a],[0x3e7a44,0x285430]];
+  const M={};const mat=(h,e)=>M[h+'_'+(e||0)]||(M[h+'_'+(e||0)]=new T.MeshPhongMaterial({color:h,flatShading:true,shininess:e?60:0,emissive:e||0}));
+  const mesh=(g,m,x,y,z,sx,sy,sz,par)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy==null?sx:sy,sz==null?sx:sz);(par||scene).add(o);return o};
+  const lights=[];const plight=(col,x,y,z,d)=>{const l=new T.PointLight(col,1.2,d);l.position.set(x,y,z);scene.add(l);lights.push(l);return l};
+
+  /* Firefly Glade */
+  scatter('glade',125,250,(x,z,y)=>{if(Math.abs(x-pathX(z))<3.8&&z<30&&z>-90)return false;rand()<.45?pine(x,z,y,rnd(5,11),pick(PINE)):tree(x,z,y,rnd(1.6,3.2),rand()<.2?pick(AUT):pick(GREEN))});
+  scatter('glade',90,50,(x,z,y)=>rock(x,z,y,rnd(.4,1.4),pick([0x7c8590,0x66707b,0x555e68])));
+  for(let i=0;i<40;i++){const z=rnd(-80,25),x=pathX(z)+pick([-1,1])*rnd(2.6,6);mush(x,z,hgt(x,z),rnd(.25,.55),pick([0xd2543a,0xa93e2b]))}
+  [[-6,14],[7,-4],[-5,-38]].forEach(([x,z])=>crys(x,z,hgt(x,z),1,0x8e7cf0));plight(0x9b8cff,-6,hgt(-6,14)+2,14,12);
+
+  /* Crystal Hollow */
+  scatter('hollow',150,65,(x,z,y)=>{const h=rnd(5,15);BT.stem.add(x,y+h/2,z,h*.07,h,h*.07,0xd8d0e8);BT.cap.add(x,y+h+h*.08,z,h*.38,h*.18,h*.38,pick([0x7fe9ff,0xff8ac8,0x9b8cff,0x8ff0c8]))});
+  scatter('hollow',150,90,(x,z,y)=>crys(x,z,y,rnd(1.5,5),pick([0x8e7cf0,0x6fd6ff,0xc59bff])));
+  scatter('hollow',170,80,(x,z,y)=>pine(x,z,y,rnd(7,13),[0x24465a,0x1a3444]));
+  scatter('hollow',120,90,(x,z,y)=>mush(x,z,y,rnd(.4,.9),pick([0x7fe9ff,0xff8ac8])));
+  scatter('hollow',150,40,(x,z,y)=>rock(x,z,y,rnd(1,3),pick([0x3a3f5a,0x2f344a])));
+  plight(0x7fe9ff,0,hgt(0,-335)+6,-335,45);plight(0xc59bff,20,hgt(20,-370)+6,-370,40);
+
+  /* Highwatch Keep */
+  scatter('high',175,330,(x,z,y)=>{if(y>38)return false;pine(x,z,y,rnd(6,13),pick(PINE))});
+  scatter('high',175,90,(x,z,y)=>rock(x,z,y,rnd(1.5,4.5),pick([0x7a7f80,0x6a7072,0x8a8f8c])));
+  const cy0=hgt(CAST[0],CAST[1]);
+  mesh(G.dode,mat(0x6a7072),CAST[0],cy0-4,CAST[1],14,8,12);mesh(G.box,mat(0x7d8e92),CAST[0],cy0+3,CAST[1],16,4,10);
+  [[-8,-4,9,1.6],[-2,-5,13,2.2],[5,-3,10,1.7],[9,3,8,1.5],[-6,4,7,1.4],[1,1,16,1.8]].forEach(([dx,dz,h,r])=>{mesh(G.hex,mat(0x7d8e92),CAST[0]+dx,cy0+h/2,CAST[1]+dz,r,h,r);mesh(G.cone,mat(0xa25a3f),CAST[0]+dx,cy0+h+r*.9,CAST[1]+dz,r*1.35,r*2);for(let k=0;k<2;k++)mesh(G.box,new T.MeshBasicMaterial({color:0xffc86b}),CAST[0]+dx,cy0+h*.45+k*2.2,CAST[1]+dz+r*.98,.35,.6,.1)});
+  const wc=document.createElement('canvas');wc.width=32;wc.height=128;{const x=wc.getContext('2d');for(let i=0;i<32;i++){x.fillStyle=`rgba(${200+rnd(0,55)|0},${235+rnd(0,20)|0},255,${rnd(.55,1)})`;x.fillRect(i,0,1,128)}for(let i=0;i<40;i++){x.fillStyle='rgba(255,255,255,.9)';x.fillRect(rnd(0,32),rnd(0,128),rnd(1,3),rnd(6,20))}}
+  const wtex=new T.CanvasTexture(wc);wtex.wrapS=wtex.wrapT=T.RepeatWrapping;
+  const fallM=new T.MeshBasicMaterial({map:wtex,transparent:true,opacity:.9,side:T.DoubleSide});
+  const fallAt=(x,z,top,w,par)=>{const bot=par?top-14:hgt(x,z);const h=top-bot;if(h<4)return;const m=new T.Mesh(new T.PlaneGeometry(w,h),fallM);m.position.set(x,bot+h/2,z);(par||scene).add(m);return m};
+  {const fx=CAST[0]-24,fz=CAST[1]+18,f=fallAt(fx,fz,hgt(CAST[0]-12,CAST[1]+6)+2,5);if(f)f.lookAt(S3.manage.p.x,f.position.y,S3.manage.p.z)}
+
+  /* Emberleaf Vale */
+  scatter('vale',160,280,(x,z,y)=>tree(x,z,y,rnd(1.8,3.6),pick(AUT)));
+  scatter('vale',140,50,(x,z,y)=>tree(x,z,y,rnd(1.2,2),[0xf2d36a,0xe0b84a],0xe8e2d0));
+  scatter('vale',120,60,(x,z,y)=>mush(x,z,y,rnd(.3,.7),pick([0xd2543a,0xf0a24e])));
+  {const [hx,hz]=[-330,-172];for(let k=0;k<10;k++){const a=k/10*6.283,x=hx+Math.cos(a)*10,z=hz+Math.sin(a)*10,y=hgt(x,z);BT.box.add(x,y+3,z,1.8,6.5,1.1,pick([0x8a8f8c,0x7a7f80,0x969b94]),-a);if(k%2===0){const a2=(k+1)/10*6.283;BT.box.add(hx+Math.cos((a+a2)/2)*10,y+6.6,hz+Math.sin((a+a2)/2)*10,4.2,1,1.2,0x8a8f8c,-(a+a2)/2+Math.PI/2)}}crys(hx,hz,hgt(hx,hz),1.4,0xffc86b)}
+
+  /* Skyfall Isles */
+  const wg=new T.PlaneGeometry(440,440,56,56);wg.rotateX(-Math.PI/2);
+  const water=new T.Mesh(wg,new T.MeshPhongMaterial({color:0x3fa8c0,specular:0x99ddee,shininess:90,flatShading:true,transparent:true,opacity:.88}));water.position.set(0,LAKE,330);scene.add(water);
+  const wp=wg.attributes.position;
+  scatter('isles',210,200,(x,z,y)=>{if(y<LAKE+1.2)return false;rand()<.4?pine(x,z,y,rnd(5,10),pick(PINE)):tree(x,z,y,rnd(1.6,3),pick(GREEN))});
+  const isles=[];
+  for(let i=0,g=0;i<9&&g<200;g++){const a=rand()*6.283,r=rnd(18,115),x=Math.cos(a)*r,z=330+Math.sin(a)*r;if(Math.hypot(x-S3.add.p.x,z-S3.add.p.z)<45)continue;i++;
+    const isl=new T.Group(),s=rnd(5,12),base=rnd(14,46);isl.position.set(x,base,z);
+    const bottom=mesh(G.cone,mat(pick([0x7c8590,0x66707b])),0,-s*.8,0,s,s*1.6,s,isl);bottom.rotation.x=Math.PI;
+    mesh(G.hex,mat(0x6fae6a),0,0,0,s,.9,s,isl);
+    for(let k=0;k<rnd(2,5);k++){const tx=rnd(-.6,.6)*s,tz=rnd(-.6,.6)*s,tr=rnd(.8,1.6);if(rand()<.5){mesh(G.cyl,mat(0x5a3b2a),tx,tr*.75,tz,.25,tr*1.5,.25,isl);mesh(G.ico,mat(pick([0x8cc152,0x5e9e4f,0xf0a24e])),tx,tr*1.9,tz,tr,tr*.9,tr,isl)}else{for(let t=0;t<3;t++)mesh(G.cone,mat(t%2?0x33663a:0x4c8a4a),tx,tr*(.8+t*.6),tz,tr*(.8-t*.2),tr*1.1,tr*(.8-t*.2),isl)}}
+    if(rand()<.55){const f=fallAt(s*.92,0,0,1.6,isl);if(f)f.rotation.y=Math.PI/2}
+    scene.add(isl);isles.push([isl,base,rnd(0,6)])}
+
+  /* particles: fireflies, spores, leaves, motes */
+  const dot=(shape)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');if(shape){x.fillStyle='#fff';x.beginPath();x.moveTo(32,6);x.lineTo(54,32);x.lineTo(32,58);x.lineTo(10,32);x.fill()}else{const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.6)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64)}return new T.CanvasTexture(c)};
+  const glow=dot(0),leaf=dot(1);
+  const systems=[];
+  const parts=(b,n,Rr,y0,y1,col,size,mode,tex)=>{const c=B[b].c,pos=new Float32Array(n*3),bs=[];for(let i=0;i<n;i++){const a=rand()*6.283,r=Math.sqrt(rand())*Rr,x=c[0]+Math.cos(a)*r,z=c[1]+Math.sin(a)*r;bs.push([x,Math.max(hgt(x,z),LAKE)+rnd(y0,y1),z,rnd(0,6)])}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));const add=tex!==leaf;
+    const p=new T.Points(g,new T.PointsMaterial({size,map:tex||glow,color:col,transparent:true,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending,alphaTest:add?0:.4}));scene.add(p);
+    const upd=t=>{for(let i=0;i<n;i++){const [x,y,z,ph]=bs[i],o=i*3;
+      if(mode==='wander'){pos[o]=x+Math.sin(t*.5+ph)*.8;pos[o+1]=y+Math.sin(t*.8+ph*2)*.5;pos[o+2]=z+Math.cos(t*.4+ph)*.8}
+      else if(mode==='rise'){pos[o]=x+Math.sin(t*.6+ph)*.6;pos[o+1]=y+((t*.7+ph*3)%14);pos[o+2]=z}
+      else if(mode==='fall'){pos[o]=x+Math.sin(t*.9+ph)*2.2;pos[o+1]=y+14-((t*1.6+ph*5)%16);pos[o+2]=z+Math.cos(t*.7+ph)*1.6}
+      else{pos[o]=x+Math.sin(t*.15+ph)*7;pos[o+1]=y+Math.sin(t*.3+ph)*1.5;pos[o+2]=z+Math.cos(t*.12+ph)*7}}g.attributes.position.needsUpdate=true};
+    upd(0);systems.push(upd)};
+  parts('glade',320,95,.6,5,0xffd98a,.55,'wander');
+  parts('hollow',300,110,0,3,0x8ff6ff,.6,'rise');
+  parts('vale',380,110,2,10,0xe8823a,.7,'fall',leaf);
+  parts('high',220,120,4,20,0xffe2a0,.45,'drift');
+  parts('isles',260,120,6,40,0xffffff,.7,'drift');
+
+  /* wisps along the glade path */
+  const wisps=[];
+  for(let i=0;i<8;i++){const g=new T.Group();g.add(new T.Mesh(new T.IcosahedronGeometry(.22,1),new T.MeshBasicMaterial({color:0xd8fdff})));const s=new T.Sprite(new T.SpriteMaterial({map:glow,color:0x7fe9ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));s.scale.set(2.4,2.4,1);g.add(s);if(i<2)g.add(new T.PointLight(0x7fe9ff,1.1,10));scene.add(g);wisps.push([g,rnd(-90,22),rnd(0,6),rnd(.6,1.2)])}
+  Object.values(BT).forEach(b=>b.build());
+
+  /* atmosphere blending by camera position */
+  const atm={};['fog','top','hor','glow','hs','hg','sun'].forEach(k=>atm[k]=new T.Color());const ac=new T.Color(),lastB=new T.Vector3(1e9,0,0);
+  const blend=p=>{if(p.distanceTo(lastB)<.6)return;lastB.copy(p);let tot=0;const ws=BK.map(k=>{const w=gs(p.x,p.z,B[k].c,150)+1e-6;tot+=w;return w/1});
+    Object.keys(atm).forEach(key=>{atm[key].setRGB(0,0,0);BK.forEach((k,i)=>{ac.set(B[k][key]);atm[key].r+=ac.r*ws[i]/tot;atm[key].g+=ac.g*ws[i]/tot;atm[key].b+=ac.b*ws[i]/tot})});
+    sun.intensity=BK.reduce((s,k,i)=>s+B[k].si*ws[i]/tot,0);scene.fog.color.copy(atm.fog);hemi.color.copy(atm.hs);hemi.groundColor.copy(atm.hg);sun.color.copy(atm.sun);paintSky(atm.top,atm.hor,atm.glow)};
+
+  /* flight */
+  const cp=new T.Vector3(),cl=new T.Vector3();let fl=null,started=false,calm=1;
+  W3.goTo=v=>{const s=S3[v]||S3.picker,name=B[s.b].name;
+    if(!started||W3.still){cp.copy(s.p);cl.copy(s.l);fl=null;W3.onArrive(name);return}
+    const a=cp.clone(),b=s.p.clone(),dist=Math.hypot(b.x-a.x,b.z-a.z);
+    if(dist<2){fl={simple:1,t:0,dur:1,p0:a,p1:b,l0:cl.clone(),l1:s.l.clone(),name};return}
+    let mh=-1e9;for(let i=0;i<=30;i++){const q=a.clone().lerp(b,i/30);mh=Math.max(mh,hgt(q.x,q.z))}
+    const cruise=Math.max(mh+24,a.y+14,b.y+14),d=new T.Vector3(b.x-a.x,0,b.z-a.z).normalize();
+    const pts=[a,a.clone().addScaledVector(d,Math.min(20,dist*.08)).setY(a.y+6),a.clone().lerp(b,.33).setY(cruise),a.clone().lerp(b,.66).setY(cruise),b.clone().addScaledVector(d,-Math.min(30,dist*.1)).setY(b.y+5),b];
+    fl={curve:new T.CatmullRomCurve3(pts),t:0,dur:Math.min(4.6,Math.max(2.4,dist/110)),l0:cl.clone(),l1:s.l.clone(),name};W3.onArrive('')};
+
+  let mx=0,my=0;addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+  const size=()=>{R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};size();addEventListener('resize',size);
+  let last=performance.now(),t=0,placed=false;
+  const tick=now=>{requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;started=true;if(W3.paused)return;
+    if(fl){fl.t=Math.min(1,fl.t+dt/fl.dur);const k=fl.t,e=k<.5?4*k*k*k:1-((-2*k+2)**3)/2;
+      if(fl.simple){cp.lerpVectors(fl.p0,fl.p1,e);cl.lerpVectors(fl.l0,fl.l1,e)}
+      else{cp.copy(fl.curve.getPointAt(e));const ah=fl.curve.getPointAt(Math.min(1,e+.07));ah.y-=3;if(e<.25)cl.lerpVectors(fl.l0,ah,ss(0,.25,e));else if(e>.72)cl.lerpVectors(ah,fl.l1,ss(.72,1,e));else cl.copy(ah)}
+      if(fl.t>=1){W3.onArrive(fl.name);fl=null}}
+    if(!W3.still)t+=dt;
+    calm+=((fl||W3.still?0:1)-calm)*Math.min(1,dt*1.5);
+    cam.position.set(cp.x+(Math.sin(t*.12)*.8+mx*1.6)*calm,cp.y+(Math.sin(t*.17)*.3-my*.8)*calm,cp.z);cam.lookAt(cl);sky.position.copy(cam.position);
+    blend(cp);
+    if(!W3.still||!placed){placed=true;
+      systems.forEach(u=>u(t));
+      for(const w of wisps){const z=((w[1]+t*w[3]*2+90)%115)-90,x=pathX(z)+Math.sin(t*w[3]+w[2])*3;w[0].position.set(x,hgt(x,z)+1.6+Math.sin(t*1.7+w[2])*.5,z)}
+      for(let i=0;i<wp.count;i++){const x=wp.getX(i),z=wp.getZ(i);wp.setY(i,Math.sin(x*.08+t)*.35+Math.cos(z*.07+t*1.3)*.35)}wp.needsUpdate=true;
+      isles.forEach(([g,b,ph])=>{g.position.y=b+Math.sin(t*.4+ph)*1.2;g.rotation.y=t*.02+ph});
+      wtex.offset.y=-t*1.4;lights.forEach((l,i)=>l.intensity=1.1+Math.sin(t*1.5+i)*.3)}
+    R.render(scene,cam)};
+  requestAnimationFrame(tick);W3.ok=true;
+}catch(e){console.log('3D scene unavailable',e)}
+
+W3.onArrive=n=>{const el=$('place');if(n)el.textContent='— '+n+' —';el.classList.toggle('show',!!n)};
+/* ---------- views ---------- */
+const VIEWS=['picker','library','play','manage','add','create'];
+function go(v){
+  if(['library','play','manage','add'].includes(v)&&!me)v='picker';
+  if((v==='manage'||v==='add')&&!me.admin)v='library';
+  if(view==='play'&&stopGame){stopGame();stopGame=null}
+  view=v;VIEWS.forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
+  $('top').classList.toggle('hidden',v==='picker'||v==='create');
+  $('navLib').classList.toggle('on',v==='library');$('navMan').classList.toggle('on',v==='manage'||v==='add');
+  $('navMan').classList.toggle('hidden',!(me&&me.admin));
+  document.body.classList.toggle('dim',v==='play');
+  W3.paused=false;W3.goTo(v);$('place').classList.toggle('gone',v==='play');
+  if(v==='picker')renderPicker();if(v==='library')renderLib();if(v==='manage')renderManage();if(v==='create')initCreate();if(v==='add')$('addOut').innerHTML='';
+  scrollTo(0,0);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();go(b.dataset.go)}});
+
+/* picker + login */
+const gemHTML=(p,big)=>`<div class="gemwrap"><div class="gem" style="--c:${esc(p.color)}"><b>${esc(initials(p.name))}</b></div>${p.admin&&big?'<span class="badge">ADMIN</span>':''}</div>`;
+function initials(n){const w=String(n).trim().split(/\s+/);return (w.length>1?w[0][0]+w[1][0]:w[0].slice(0,2)).toUpperCase()}
+function renderPicker(){
+  $('plist').innerHTML=S.profiles.map(p=>`<button class="ptile" data-pid="${esc(p.id)}">${gemHTML(p,1)}<span class="pill">${esc(p.name)}</span></button>`).join('')+
+  `<button class="ptile" data-go="create"><div class="gemwrap"><div class="gem add" style="outline:2px dashed rgba(243,238,221,.5)"><b style="font-size:46px;font-family:Nunito">+</b></div></div><span class="pill">Add profile</span></button>`;
+}
+let pending=null;
+$('plist').addEventListener('click',e=>{const t=e.target.closest('[data-pid]');if(!t)return;pending=prof(t.dataset.pid);$('lgGem').style.setProperty('--c',pending.color);$('lgGem').firstChild.textContent=initials(pending.name);$('lgName').textContent=pending.name;$('lgPw').value='';$('lgErr').classList.add('hidden');$('login').classList.remove('hidden');$('lgPw').focus()});
+$('lgCancel').onclick=()=>$('login').classList.add('hidden');
+$('lgForm').onsubmit=e=>{e.preventDefault();if(!$('lgPw').value){$('lgErr').classList.remove('hidden');return}me=pending;$('login').classList.add('hidden');const m=$('me');m.style.setProperty('--c',me.color);m.textContent=initials(me.name);go('library')};
+$('me').onclick=()=>{me=null;go('picker')};
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('login').classList.add('hidden');$('confirm').classList.add('hidden')}});
+
+/* motion toggle */
+const mb=$('motionBtn');const syncMotion=()=>{mb.textContent=W3.still?'Motion: off':'Motion: on';mb.setAttribute('aria-pressed',String(W3.still))};syncMotion();
+mb.onclick=()=>{W3.still=!W3.still;W3.placed=0;syncMotion()};
+
+/* library */
+function thumb(g){const [bg,a,b,c]=g.pal;return `<svg class="thumb" viewBox="0 0 260 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="260" height="140" fill="${bg}"/><polygon points="0,140 0,84 60,58 130,92 130,140" fill="${a}"/><polygon points="130,140 130,92 196,44 260,74 260,140" fill="${b}"/><polygon points="60,58 130,92 196,44 132,22" fill="${a}" opacity=".7"/><polygon points="118,98 130,70 142,98" fill="${c}"/><circle cx="210" cy="30" r="5" fill="${c}" opacity=".9"/><circle cx="40" cy="36" r="3" fill="${c}" opacity=".7"/></svg>`}
+const myBest=g=>(S.scores[g.id]||{})[me.id];
+function renderLib(){
+  const q=$('q').value.trim().toLowerCase();
+  const order=[...S.games].sort((a,b)=>(S.recent.indexOf(a.id)+1||999)-(S.recent.indexOf(b.id)+1||999)).filter(g=>!q||g.name.toLowerCase().includes(q));
+  const last=S.games.find(g=>g.id===S.recent[0])||S.games[0];
+  $('hero').innerHTML=last?`<div class="hero panel"><span class="eyebrow">${S.recent.length?'CONTINUE YOUR JOURNEY':'START HERE'}</span><h1 style="font-size:clamp(30px,4vw,40px)">${esc(last.name)}</h1><p style="margin:0;color:var(--mut)">${esc(last.desc)}</p><p style="margin:0;font-size:14px;color:var(--mut)">Your best: <b style="color:var(--ink)">${myBest(last)??'none yet'}</b></p><button class="btn pri" data-play="${esc(last.id)}" style="align-self:flex-start">▶ ${S.recent.length?'Resume':'Play'}</button></div>`:'';
+  $('grid').innerHTML=order.length?order.map(g=>`<button class="card panel" data-play="${esc(g.id)}">${thumb(g)}<span class="tx"><h3 style="font-family:Nunito;font-size:18px">${esc(g.name)}</h3><span style="font-size:14px;color:var(--mut);line-height:1.45">${esc(g.desc)}</span><span class="tags">${g.feat.map(f=>`<span class="tag">${esc(f)}</span>`).join('')}</span></span></button>`).join(''):`<div class="panel empty">No games match “${esc(q)}”.</div>`;
+}
+$('q').addEventListener('input',()=>{if(view!=='library')go('library');else renderLib()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(b)openGame(b.dataset.play)});
+
+/* play */
+function openGame(id){current=S.games.find(g=>g.id===id);if(!current)return;S.recent=[id,...S.recent.filter(x=>x!==id)];persist();go('play');$('pTitle').textContent=current.name;$('pVer').textContent='v'+current.ver;$('pSaved').textContent='';renderSide();
+  const api={load:async()=>((S.saves[me.id]||{})[current.id]||{}).data||null,
+    save:async d=>{(S.saves[me.id]=S.saves[me.id]||{})[current.id]={data:d,at:Date.now()};persist();$('pSaved').textContent='✓ Progress saved';renderSide()},
+    submitScore:async n=>{const t=S.scores[current.id]=S.scores[current.id]||{};if(!(t[me.id]>=n))t[me.id]=n;persist();renderSide()}};
+  const eng=gamePlaceholder;
+  requestAnimationFrame(()=>{stopGame=eng($('gcv'),api,current)});
+}
+function renderSide(){const t=S.scores[current.id]||{};const rows=Object.entries(t).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  $('scores').innerHTML=rows.length?rows.map(([pid,s],i)=>{const p=prof(pid)||{name:'Removed profile',color:'#666'};return `<div class="srow"><span class="r">${i+1}</span><span class="chip" style="background:${esc(p.color)}">${esc(initials(p.name))}</span><span class="n">${esc(p.name)}${pid===me.id?' (you)':''}</span><span class="s">${s}</span></div>`}).join(''):'<p class="hint" style="margin:0">No scores yet. Be the first.</p>';
+  const sv=(S.saves[me.id]||{})[current.id];$('saveInfo').textContent=sv?'Last saved: '+new Date(sv.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):'Nothing saved yet.';}
+$('resetSave').onclick=()=>{if(S.saves[me.id])delete S.saves[me.id][current.id];persist();renderSide();const id=current.id;stopGame&&stopGame();stopGame=null;openGame(id)};
+$('fsBtn').onclick=()=>{try{const p=$('stage').requestFullscreen();p&&p.catch(()=>{})}catch(e){}};
+
+function canvasKit(cv,draw){const ctx=cv.getContext('2d');const k={W:0,H:0};const fit=()=>{const d=Math.min(devicePixelRatio||1,2);k.W=cv.clientWidth;k.H=cv.clientHeight;cv.width=k.W*d;cv.height=k.H*d;ctx.setTransform(d,0,0,d,0,0)};fit();const ro=new ResizeObserver(fit);ro.observe(cv);let raf,last=performance.now(),alive=true;const loop=n=>{if(!alive)return;const dt=Math.min(.04,(n-last)/1000);last=n;draw(ctx,k.W,k.H,dt);raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);const vis=()=>{last=performance.now()};document.addEventListener('visibilitychange',vis);return ()=>{alive=false;cancelAnimationFrame(raf);ro.disconnect();document.removeEventListener('visibilitychange',vis)}}
+function hills(c,W,H,off,cols){[[.55,.12,cols[0]],[.68,.3,cols[1]]].forEach(([yy,par,col],L)=>{c.fillStyle=col;c.beginPath();c.moveTo(0,H);const step=W/6,o=(off*par)%step;for(let i=-1;i<8;i++){const x=i*step-o;c.lineTo(x,H*yy+((i+Math.floor(off*par/step))%2?-H*.06:H*.03)*(L?1:1.6))}c.lineTo(W,H);c.fill()})}
+function gamePlaceholder(cv,api,g){return canvasKit(cv,(c,W,H)=>{c.fillStyle=g.pal[0];c.fillRect(0,0,W,H);hills(c,W,H,0,[g.pal[1],g.pal[2]]);msg(c,W,H,g.name,'A game from its GitHub release would run here.')})}
+
+/* manage */
+function renderManage(){
+  $('gRows').innerHTML=S.games.map(g=>{const busy=g.busy,up=g.latest!==g.ver;return `<tr><td><div style="display:flex;gap:12px;align-items:center"><span style="width:56px;flex:none;border-radius:8px;overflow:hidden;display:block">${thumb(g).replace('class="thumb"','style="display:block;width:56px;height:36px"')}</span><b>${esc(g.name)}</b></div></td><td class="mono">${esc(g.repo)}</td><td>v${esc(g.ver)}</td><td><span class="st ${busy?'busy':up?'up':'ok'}">${busy?esc(busy):up?'v'+esc(g.latest)+' available':'Up to date'}</span></td><td><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ${up&&!busy?'pri':''}" data-upd="${esc(g.id)}" ${busy||!up?'disabled':''}>Update</button><button class="btn bad" data-rm="${esc(g.id)}" ${busy?'disabled':''}>Remove</button></div></td></tr>`}).join('')||'<tr><td colspan="5" class="hint">No games yet. Add one from a GitHub repo.</td></tr>';
+  $('pRows').innerHTML=S.profiles.map(p=>`<tr><td><div style="display:flex;gap:10px;align-items:center"><span class="chip" style="background:${esc(p.color)}">${esc(initials(p.name))}</span><b>${esc(p.name)}</b></div></td><td>${p.admin?'Admin':'Player'}</td><td>${p.email?'Linked':'<span class="hint">None</span>'}</td><td><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-rpw="${esc(p.id)}">Reset password</button></div></td></tr>`).join('');
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+$('gRows').addEventListener('click',async e=>{const u=e.target.closest('[data-upd]'),r=e.target.closest('[data-rm]');
+  if(u){const g=S.games.find(x=>x.id===u.dataset.upd);g.busy='Downloading…';renderManage();await sleep(900);g.busy='Unpacking…';renderManage();await sleep(700);g.ver=g.latest;delete g.busy;persist();renderManage()}
+  if(r){const g=S.games.find(x=>x.id===r.dataset.rm);$('cfT').textContent='Remove '+g.name+'?';$('cfB').textContent='Deletes the game files from Wispwoods. You can add it again from its repo.';$('confirm').classList.remove('hidden');$('cfNo').focus();
+    $('cfOk').onclick=()=>{S.games=S.games.filter(x=>x!==g);if(!$('cfKeep').checked){delete S.scores[g.id];for(const k in S.saves)delete S.saves[k][g.id]}S.recent=S.recent.filter(x=>x!==g.id);persist();$('confirm').classList.add('hidden');renderManage()}}});
+$('cfNo').onclick=()=>$('confirm').classList.add('hidden');
+$('pRows').addEventListener('click',e=>{const b=e.target.closest('[data-rpw]');if(b){b.textContent='Reset ✓';b.disabled=true}});
+$('checkAll').onclick=async()=>{const b=$('checkAll');b.disabled=true;b.textContent='Checking…';await sleep(1100);S.games.forEach(g=>{if(g.latest===g.ver&&Math.random()<.5)g.latest=g.ver.replace(/\d+$/,n=>+n+1)});persist();b.disabled=false;b.textContent='⟳ Check for updates';renderManage()};
+
+/* add game (simulated) */
+$('addForm').onsubmit=async e=>{e.preventDefault();const m=$('url').value.trim().match(/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i);const out=$('addOut');
+  if(!m){out.innerHTML='<div class="panel checks"><div class="ck"><i style="color:var(--bad)">✕</i>That doesn’t look like a GitHub repo URL (https://github.com/owner/repo).</div></div>';return}
+  const repo=m[1]+'/'+m[2],id=m[2].toLowerCase().replace(/[^a-z0-9-]/g,'-'),name=m[2].replace(/[-_.]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  if(S.games.some(g=>g.id===id)){out.innerHTML='<div class="panel checks"><div class="ck"><i style="color:var(--amber)">!</i>That game is already installed.</div></div>';return}
+  const steps=[['Repo found','public'],['Latest release','v1.0.0'],['Release has game.zip','2.4 MB'],['game.json valid','name, description, thumbnail']];
+  out.innerHTML='<div class="panel checks" id="ckl"></div>';
+  for(const [a,b] of steps){$('ckl').insertAdjacentHTML('beforeend',`<div class="ck"><i style="color:#8FEBBE">✓</i>${esc(a)}<span class="d">${esc(b)}</span></div>`);await sleep(450)}
+  const pal=[['#3A2E5C','#6C5BD0','#4E3FA8','#C9C0FF'],['#5C3A26','#D9783A','#A9532C','#FFD98A']][S.games.length%2];
+  const g={id,name,desc:'Description from '+repo+'/game.json.',repo,ver:'1.0.0',latest:'1.0.0',feat:['New'],engine:'none',pal};
+  out.insertAdjacentHTML('beforeend',`<div class="panel prev" style="margin-top:20px">${thumb(g)}<div style="flex:1 1 240px;padding:18px 20px;display:flex;flex-direction:column;gap:8px"><span class="eyebrow">PREVIEW FROM game.json</span><h2 style="font-family:Nunito;font-size:22px">${esc(name)}</h2><p class="hint" style="margin:0">${esc(g.desc)}</p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><button class="btn pri" id="inst">Install game</button><span class="hint">Downloads the release zip. Nothing from the repo runs on the server.</span></div></div></div>`);
+  $('inst').onclick=()=>{S.games.push(g);persist();go('library')}};
+
+/* create profile */
+let cCol=COLORS[4];
+function initCreate(){$('cName').value='';$('cPw').value='';$('cEm').value='';$('cErr').classList.add('hidden');cCol=COLORS[S.profiles.length%COLORS.length];drawSw();updGem();$('cName').focus()}
+function drawSw(){$('sw').innerHTML=COLORS.map(c=>`<button type="button" role="radio" aria-checked="${c===cCol}" aria-label="Colour ${c}" data-c="${c}" style="width:44px;height:44px;border-radius:12px;cursor:pointer;background:${c};border:3px solid ${c===cCol?'#F3EEDD':'transparent'}"></button>`).join('')}
+function updGem(){$('cGem').style.setProperty('--c',cCol);$('cGem').firstChild.textContent=initials($('cName').value||'?')}
+$('sw').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cCol=b.dataset.c;drawSw();updGem()}});
+$('cName').addEventListener('input',updGem);
+$('cForm').onsubmit=e=>{e.preventDefault();const n=$('cName').value.trim();if(!n||!$('cPw').value){$('cErr').textContent='Name and password are required.';$('cErr').classList.remove('hidden');return}
+  S.profiles.push({id:'p'+Date.now(),name:n,color:cCol,email:!!$('cEm').value.trim()});persist();go('picker')};
+
+go('picker');
+}
+</script>
+</body>
+</html>
