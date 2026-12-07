@@ -2,7 +2,7 @@
 
 > Paste this whole document into the instructions of any LLM that makes a game for Wispwoods.
 
-Wispwoods is a self-hosted game library. It installs a game by downloading a ready-built zip from the game's GitHub Releases and serving its files in the browser. Wispwoods never builds or runs your repo's code on its server. Follow every rule below.
+Wispwoods is a self-hosted game library. It installs a game by downloading a ready-built zip from the game's latest GitHub Release and serving its files in the browser. Wispwoods never builds or runs your repo's code on its server. Follow every rule below.
 
 ## 1. What a game is
 
@@ -16,8 +16,8 @@ Wispwoods is a self-hosted game library. It installs a game by downloading a rea
 The source layout is up to you. What matters is the **built output** (`dist/` or similar), which must look like this:
 
 ```
-index.html        ← entry point, at the root of the output
-game.json         ← manifest, at the root of the output
+index.html        ← entry point, at the root of the output (required)
+game.json         ← manifest, at the root of the output (optional, recommended)
 thumbnail.webp    ← (or .png/.jpg) path named in game.json
 ...everything else the game needs
 ```
@@ -31,7 +31,9 @@ The game is served from a sub-folder, `/games/<id>/`, not from the site root.
 - Other bundlers: set the public path / base URL to `./`.
 - Test the built output from a sub-folder before release.
 
-## 4. `game.json` manifest
+## 4. `game.json` manifest (optional)
+
+Without `game.json` the game still installs: the id comes from the repo name, the name and description from the repo (the admin can edit them before installing), the version from the release tag, and saves and high scores are off. Add `game.json` to set these yourself and to use saves and high scores.
 
 ```json
 {
@@ -50,13 +52,13 @@ The game is served from a sub-folder, `/games/<id>/`, not from the site root.
 
 | Field | Required | Rules |
 | --- | --- | --- |
-| `id` | yes | Lowercase letters, digits and `-` only, max 64 characters. Unique. Never changes after the first release (it is the key for everyone’s saves and scores). |
-| `name` | yes | Display name, max 60 characters. |
-| `description` | yes | One or two sentences, max 300 characters. |
-| `version` | yes | Semantic version. Must match the release tag without the `v` (tag `v1.2.0` → `"1.2.0"`). |
-| `thumbnail` | yes | Relative path to a 16:9 PNG, JPG or WebP inside the zip, 640×360 or larger, under 500 KB. |
-| `features.saves` | yes | `true` if the game uses the save API. |
-| `features.highScores` | yes | `true` if the game submits scores. |
+| `id` | no | Lowercase letters, digits and `-` only, max 64 characters. Unique. Never changes after the first release (it is the key for everyone’s saves and scores). |
+| `name` | no | Display name, max 60 characters. |
+| `description` | no | One or two sentences, max 300 characters. |
+| `version` | no | Semantic version. Must match the release tag without the `v` (tag `v1.2.0` → `"1.2.0"`). |
+| `thumbnail` | no | Relative path to a 16:9 PNG, JPG or WebP inside the zip, 640×360 or larger, under 500 KB. |
+| `features.saves` | no | `true` if the game uses the save API. |
+| `features.highScores` | no | `true` if the game submits scores. |
 | `input` | no | Any of `keyboard`, `mouse`, `touch`, `gamepad`. |
 
 ## 5. Wispwoods API (saves and high scores)
@@ -86,7 +88,7 @@ Rules:
 
 Wispwoods runs each game in a sandboxed frame with no origin of its own. In practice:
 
-- **`localStorage`, `sessionStorage`, IndexedDB and cookies are blocked** (they throw). Keep progress in `Wispwoods.save` / `load`. Wrap any storage use in `try/catch`.
+- **Browser storage does not persist.** `localStorage` and `sessionStorage` work but only in memory (gone when the game closes); IndexedDB, the Cache API and cookies are unavailable. Keep progress in `Wispwoods.save` / `load`.
 - Your own files load fine with relative paths (`fetch('./levels/1.json')`, images, audio, `.wasm`, ES modules).
 - No popups, new windows, form submission, downloads or top-level navigation.
 - Pointer lock, gamepads and audio work. Fullscreen: Wispwoods has a Fullscreen button; don't rely on your own.
@@ -101,7 +103,7 @@ Behaviour in the frame:
 
 ## 7. Publishing a release (GitHub Actions)
 
-Every release must have one asset named exactly **`game.zip`**: the built output with `index.html` and `game.json` at the zip's root, not inside a sub-folder.
+Every release must have a **`.zip`** asset: the built output with `index.html` at the zip's root (one wrapping folder is also accepted). Wispwoods takes the asset named `game.zip` if there is one, otherwise the first `.zip` (for example `Sniper-Web.zip`).
 
 Example workflow, `.github/workflows/release.yml`, for an npm project that builds to `dist/`:
 
@@ -134,15 +136,21 @@ A game with no build step can skip the npm steps and zip its folder directly.
 
 To release: update `version` in `game.json`, commit, then `git tag v1.2.0 && git push origin v1.2.0`.
 
+### Unity WebGL builds
+
+- Use **Decompression Fallback** (Player Settings → Publishing Settings), or set Compression Format to Disabled. With fallback on, the compressed files end in `.unityweb` and the build unpacks itself in the browser; Wispwoods needs no special server headers.
+- Zip the build folder's contents (`index.html`, `Build/`, `TemplateData/`) and attach the zip to a release.
+- Unity's data caching and `PlayerPrefs` storage do not persist in the sandbox: the game reloads its data each launch and `PlayerPrefs` reset when it closes.
+
 ## 8. Limits
 
-- `game.zip` under 200 MB, under 500 MB and 20,000 files when unpacked.
+- The zip under 200 MB, under 500 MB and 20,000 files when unpacked.
 - No files outside the zip are fetched at runtime.
 - The game must not try to read or change anything outside its own frame.
 
 ## Checklist before a release
 
-- [ ] `index.html` and `game.json` at the root of `game.zip`
+- [ ] `index.html` at the root of the release zip
 - [ ] All paths relative; tested from a sub-folder
 - [ ] `game.json` valid, `version` matches the tag
 - [ ] Thumbnail is 16:9, under 500 KB

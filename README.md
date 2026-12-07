@@ -3,7 +3,7 @@
 A self-hosted family game library with an immersive low-poly 3D interface. Each screen is its own place in one big world (Firefly Glade, the Wispwood Citadel, Crystal Hollow, Skyfall Isles, Emberleaf Vale) and the camera flies between them.
 
 - Netflix-style "Who's playing?" profiles with passwords. The first profile is the admin.
-- Games are browser-only and live in their own GitHub repos. The admin adds one by **pasting its GitHub link** in Manage → Add game. Wispwoods downloads the release's `game.zip`; it never runs repo code on the server.
+- Games are browser-only and live in their own GitHub repos. The admin adds one by **pasting its GitHub link** in Manage → Add game. Wispwoods downloads the latest release's zip (`game.zip`, or else the first `.zip`, e.g. a Unity `Sniper-Web.zip`); it never runs repo code on the server.
 - Per-profile saves and family high scores for every game.
 - One small container (Node.js + SQLite), one data folder.
 
@@ -65,7 +65,7 @@ cd /home/<user>/jellyfin && docker compose up -d wispwoods
 
 ## Operate
 
-- **Add a game:** sign in as admin → Manage → Add game → paste the repo link (`https://github.com/owner/repo`) → check the preview → Install. A release link (`…/releases/tag/v1.2.0`) or a direct `…/game.zip` link pins that exact version.
+- **Add a game:** sign in as admin → Manage → Add game → paste the repo link (`https://github.com/owner/repo`) → check the preview → Install. Any `.zip` asset works; `game.json` is optional (without it, edit the name and description in the preview). A release link (`…/releases/tag/v1.2.0`) pins that exact version.
 - **Update a game:** Manage shows "vX available" (checked every night, or press "Check for updates") → Update.
 - **Remove a game:** Manage → Remove. You choose whether to keep saves and scores.
 - **Forgotten password:** admin → Manage → Profiles → Set new password.

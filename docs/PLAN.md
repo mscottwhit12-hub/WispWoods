@@ -13,7 +13,7 @@ One self-hosted web app that hosts many browser games. Every game lives in its o
 | Name | Wispwoods |
 | Who uses it | Family, over Tailscale only. No public exposure, no port forwarding. |
 | Kind of games | Browser-only (HTML/JS/canvas/WebGL/WebAssembly). No per-game server processes. Real-time multiplayer is out of scope for v1. |
-| How games are built | **Option A:** each game repo builds itself with GitHub Actions and publishes a `game.zip` Release asset. Wispwoods only downloads and unpacks. The admin pastes the repo link (or a release / `game.zip` link) in Manage → Add game. |
+| How games are built | **Option A:** each game repo builds itself (GitHub Actions or locally, e.g. Unity) and publishes a `.zip` Release asset (`game.zip` preferred, else the first `.zip`); `game.json` optional. Wispwoods only downloads and unpacks. The admin pastes the repo link (or a release / `game.zip` link) in Manage → Add game. |
 | Profiles | "Who's playing?" screen listing every profile. Password per profile, minimum 4 characters (a PIN works). Anyone can create a player profile from that screen. |
 | Admin | The first profile created is the admin. Admins add/update/remove games and set new passwords / delete profiles. |
 | Password recovery | Admin sets a new password. An optional recovery email can be stored per profile; sending reset emails is not built (needs an outgoing mail account). |

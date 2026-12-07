@@ -55,36 +55,42 @@ function create({ db, dataDir, token }) {
     });
   }
 
-  // index.html + game.json should be at the zip root; also accept one wrapping folder.
+  // index.html must be at the zip's top level; one wrapping folder is also accepted.
   function findRoot(dir) {
-    const ok = (d) => fs.existsSync(path.join(d, 'index.html')) && fs.existsSync(path.join(d, 'game.json'));
+    const ok = (d) => fs.existsSync(path.join(d, 'index.html'));
     if (ok(dir)) return dir;
     const subs = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory());
     if (subs.length === 1 && ok(path.join(dir, subs[0].name))) return path.join(dir, subs[0].name);
-    throw new UserError('game.zip must have index.html and game.json at its top level.');
+    throw new UserError('The zip has no index.html at its top level.');
   }
 
-  function readManifest(root) {
+  // game.json is optional. Without it (e.g. a plain Unity web build) the details come from the repo and release.
+  function readManifest(root, src, tag) {
+    const repoSlug = src.repo.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'game';
+    const fallback = {
+      id: repoSlug, name: src.repo.replace(/[-_.]+/g, ' ').trim().slice(0, 60),
+      description: '', version: tag.replace(/^v/i, ''), thumbnail: null,
+      features: { saves: false, highScores: false }, generated: true, warnings: [],
+    };
+    const file = path.join(root, 'game.json');
+    if (!fs.existsSync(file)) return fallback;
     let m;
-    try { m = JSON.parse(fs.readFileSync(path.join(root, 'game.json'), 'utf8')); }
+    try { m = JSON.parse(fs.readFileSync(file, 'utf8')); }
     catch { throw new UserError('game.json is not valid JSON.'); }
-    const errs = [];
-    if (typeof m.id !== 'string' || !ID_RE.test(m.id)) errs.push('"id" must be lowercase letters, digits and "-"');
-    if (typeof m.name !== 'string' || !m.name.trim()) errs.push('"name" is missing');
-    if (typeof m.description !== 'string') errs.push('"description" is missing');
-    if (typeof m.version !== 'string' || !m.version.trim()) errs.push('"version" is missing');
+    if (m.id !== undefined && (typeof m.id !== 'string' || !ID_RE.test(m.id))) throw new UserError('game.json "id" must be lowercase letters, digits and "-".');
+    const warnings = [];
     let thumb = null;
     if (typeof m.thumbnail === 'string' && m.thumbnail) {
       const t = path.resolve(root, m.thumbnail);
-      if (!t.startsWith(root + path.sep) || !fs.existsSync(t)) errs.push(`thumbnail "${m.thumbnail}" not found in the zip`);
+      if (!t.startsWith(root + path.sep) || !fs.existsSync(t)) warnings.push(`Thumbnail "${m.thumbnail}" is not in the zip.`);
       else thumb = path.relative(root, t).split(path.sep).join('/');
-    } else errs.push('"thumbnail" is missing');
-    if (errs.length) throw new UserError(`game.json problems: ${errs.join('; ')}.`);
+    }
+    const str = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
     const f = m.features || {};
     return {
-      id: m.id, name: m.name.trim().slice(0, 60), description: m.description.trim().slice(0, 300),
-      version: m.version.trim().replace(/^v/i, ''), thumbnail: thumb,
-      features: { saves: !!f.saves, highScores: !!f.highScores },
+      id: m.id || fallback.id, name: str(m.name, 60) || fallback.name, description: str(m.description, 300) || '',
+      version: (str(m.version, 40) || fallback.version).replace(/^v/i, ''), thumbnail: thumb,
+      features: { saves: !!f.saves, highScores: !!f.highScores }, generated: false, warnings,
     };
   }
 
@@ -99,8 +105,8 @@ function create({ db, dataDir, token }) {
       await unzip(zipPath, path.join(dir, 'files'));
       await fsp.rm(zipPath, { force: true });
       const root = findRoot(path.join(dir, 'files'));
-      const manifest = readManifest(root);
-      return { sid, dir, root, manifest, tag: rel.tag, size };
+      const manifest = readManifest(root, src, rel.tag);
+      return { sid, dir, root, manifest, tag: rel.tag, size, asset: rel.asset.name };
     } catch (e) {
       await fsp.rm(dir, { recursive: true, force: true });
       throw e;
@@ -130,12 +136,15 @@ function create({ db, dataDir, token }) {
       const src = gh.parseUrl(url);
       if (!src) throw new UserError('That is not a GitHub repo link. Use https://github.com/owner/repo');
       const r = await fetchAndUnpack(src);
+      if (r.manifest.generated) r.manifest.description = (await gh.repoInfo(src, token)).description || '';
       staged.set(r.sid, { ...r, src, at: Date.now() });
       const existing = row(r.manifest.id);
-      const warnings = [];
-      if (r.tag.replace(/^v/i, '') !== r.manifest.version) warnings.push(`Release tag ${r.tag} does not match game.json version ${r.manifest.version}.`);
+      const warnings = [...r.manifest.warnings];
+      if (r.manifest.generated) warnings.push('No game.json in the zip: name and description come from the repo (edit them below). Saves and high scores are off for this game.');
+      else if (r.tag.replace(/^v/i, '') !== r.manifest.version) warnings.push(`Release tag ${r.tag} does not match game.json version ${r.manifest.version}.`);
       if (existing && existing.repo.toLowerCase() !== `${src.owner}/${src.repo}`.toLowerCase()) warnings.push(`A different repo (${existing.repo}) already uses the id "${r.manifest.id}". Installing replaces it.`);
-      return { stage: r.sid, repo: `${src.owner}/${src.repo}`, tag: r.tag, size: r.size, pinned: !!src.tag, manifest: r.manifest, existing: !!existing, warnings };
+      const { warnings: _w, ...manifest } = r.manifest;
+      return { stage: r.sid, repo: `${src.owner}/${src.repo}`, tag: r.tag, asset: r.asset, size: r.size, pinned: !!src.tag, manifest, existing: !!existing, warnings };
     },
 
     stagedThumb(sid) {
@@ -143,10 +152,12 @@ function create({ db, dataDir, token }) {
       return s && s.manifest.thumbnail ? path.join(s.root, s.manifest.thumbnail) : null;
     },
 
-    async install(sid) {
+    async install(sid, edits = {}) {
       const s = staged.get(sid);
       if (!s) throw new UserError('That download expired. Check the repo again.');
-      const m = s.manifest;
+      const m = { ...s.manifest };
+      if (typeof edits.name === 'string' && edits.name.trim()) m.name = edits.name.trim().slice(0, 60);
+      if (typeof edits.description === 'string') m.description = edits.description.trim().slice(0, 300);
       if (busy.has(m.id)) throw new UserError('That game is busy. Try again in a moment.');
       busy.add(m.id);
       try {
@@ -178,6 +189,7 @@ function create({ db, dataDir, token }) {
         r = await fetchAndUnpack({ owner, repo, tag: null });
         const m = r.manifest;
         if (m.id !== id) throw new UserError(`The new release's game.json id is "${m.id}", expected "${id}".`);
+        if (m.generated) { m.name = g.name; m.description = g.description; } // keep the admin's wording
         if (m.version === g.version) {
           db.prepare('UPDATE games SET latest=?, status=NULL WHERE id=?').run(m.version, id);
           return { updated: false, version: m.version };

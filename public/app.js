@@ -272,15 +272,19 @@ $('addForm').onsubmit = async (e) => {
   try {
     const r = await api('POST', '/api/admin/games/inspect', { url });
     const m = r.manifest, mb = (r.size / 1e6).toFixed(1);
-    const rows = [['Repo found', r.repo], [r.pinned ? 'Release (pinned)' : 'Latest release', r.tag], ['Release has game.zip', `${mb} MB`], ['game.json valid', `${m.id} · v${m.version}`]];
+    const rows = [['Repo found', r.repo], [r.pinned ? 'Release (pinned)' : 'Latest release', r.tag], ['Zip found', `${r.asset} · ${mb} MB`], ['index.html at the top of the zip', '']];
+    if (!m.generated) rows.push(['game.json valid', `${m.id} · v${m.version}`]);
     out.innerHTML = `<div class="panel checks">${rows.map(([a, b]) => `<div class="ck"><i style="color:#8FEBBE">✓</i>${esc(a)}<span class="d">${esc(b)}</span></div>`).join('')}${r.warnings.map((w) => `<div class="ck"><i style="color:var(--amber)">!</i>${esc(w)}</div>`).join('')}</div>
       <div class="panel prev" style="margin-top:20px">${m.thumbnail ? `<img class="thumb" alt="" style="object-fit:cover;width:220px" src="/api/admin/staging/${esc(r.stage)}/thumb">` : artSvg(m.id)}
-        <div style="flex:1 1 240px;padding:18px 20px;display:flex;flex-direction:column;gap:8px"><span class="eyebrow">PREVIEW FROM game.json</span><h2 style="font-family:Nunito;font-size:22px">${esc(m.name)}</h2><p class="hint" style="margin:0">${esc(m.description)}</p>
+        <div style="flex:1 1 240px;padding:18px 20px;display:flex;flex-direction:column;gap:8px"><span class="eyebrow">${m.generated ? 'HOW IT WILL APPEAR' : 'PREVIEW FROM game.json'}</span>${m.generated
+          ? `<div class="field"><label for="gName">Name</label><input class="inp" id="gName" maxlength="60" value="${esc(m.name)}"></div><div class="field"><label for="gDesc">Description</label><input class="inp" id="gDesc" maxlength="300" value="${esc(m.description)}" placeholder="One or two sentences for the library card"></div>`
+          : `<h2 style="font-family:Nunito;font-size:22px">${esc(m.name)}</h2><p class="hint" style="margin:0">${esc(m.description)}</p>`}
         <div class="tags">${featTags(m).map((f) => `<span class="tag">${esc(f)}</span>`).join('')}</div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><button class="btn pri" id="inst">${r.existing ? 'Replace installed version' : 'Install game'}</button><span class="hint">Nothing from the repo runs on the server.</span></div></div></div>`;
     $('inst').onclick = async () => {
       $('inst').disabled = true; $('inst').textContent = 'Installing…';
-      try { await api('POST', '/api/admin/games/install', { stage: r.stage }); go('library'); }
+      const edits = m.generated ? { name: $('gName').value, description: $('gDesc').value } : {};
+      try { await api('POST', '/api/admin/games/install', { stage: r.stage, ...edits }); go('library'); }
       catch (x) { $('inst').disabled = false; $('inst').textContent = 'Install game'; out.insertAdjacentHTML('beforeend', `<p class="hint" style="color:var(--bad)">${esc(x.message)}</p>`); }
     };
   } catch (x) {

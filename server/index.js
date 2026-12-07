@@ -48,7 +48,7 @@ function serveFile(req, res, base, rel, opts = {}) {
     const headers = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': opts.cache || 'no-cache', ...opts.headers };
     if (opts.inject && type.startsWith('text/html')) {
       let html = fs.readFileSync(p, 'utf8');
-      const tag = '<script src="/sdk/wispwoods-sdk.js"></script>';
+      const tag = '<script src="/sdk/wispwoods-sdk.js?v=2"></script>';
       html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + tag) : tag + html;
       res.writeHead(200, headers);
       return res.end(req.method === 'HEAD' ? undefined : html);
@@ -238,7 +238,7 @@ route('GET', '/api/admin/staging/:sid/thumb', (req, res, { sid }) => {
   if (!p) throw new UserError('Not found', 404);
   return () => serveFile(req, res, path.dirname(p), path.basename(p));
 });
-route('POST', '/api/admin/games/install', async (req) => { needAdmin(req); return { id: await games.install(String((await readBody(req)).stage || '')) }; });
+route('POST', '/api/admin/games/install', async (req) => { needAdmin(req); const b = await readBody(req); return { id: await games.install(String(b.stage || ''), { name: b.name, description: b.description }) }; });
 route('POST', '/api/admin/games/check', async (req) => { needAdmin(req); return games.checkAll(); });
 route('POST', '/api/admin/games/:id/update', async (req, _res, { id }) => { needAdmin(req); return games.update(id); });
 route('DELETE', '/api/admin/games/:id', async (req, _res, { id }) => {

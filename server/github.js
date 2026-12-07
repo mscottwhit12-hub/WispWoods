@@ -45,16 +45,31 @@ async function findRelease(src, token) {
   if (res.status === 403 || res.status === 429) throw new UserError('GitHub rate limit reached. Try again in an hour, or set WISPWOODS_GITHUB_TOKEN.');
   if (!res.ok) throw new UserError(`GitHub answered ${res.status}.`);
   const rel = await res.json();
-  const asset = (rel.assets || []).find((a) => a.name === 'game.zip');
-  if (!asset) throw new UserError(`Release ${rel.tag_name} has no file named game.zip attached.`);
+  const assets = rel.assets || [];
+  // Prefer an asset called game.zip; otherwise take the first .zip (e.g. a Unity "Sniper-Web.zip").
+  const asset = assets.find((a) => a.name === 'game.zip') || assets.find((a) => /\.zip$/i.test(a.name));
+  if (!asset) throw new UserError(`Release ${rel.tag_name} has no .zip file attached.`);
   return { tag: rel.tag_name, asset };
 }
 
+// The repo's own description, used when a game has no game.json. Best effort.
+async function repoInfo(src, token) {
+  try {
+    const res = await fetch(`${API}/repos/${src.owner}/${src.repo}`, { headers: headers(token) });
+    if (!res.ok) return {};
+    const j = await res.json();
+    return { description: j.description || '', name: j.name || src.repo };
+  } catch { return {}; }
+}
+
 async function downloadAsset(asset, token, dest, maxBytes) {
-  if (asset.size > maxBytes) throw new UserError(`game.zip is ${Math.round(asset.size / 1e6)} MB; the limit is ${Math.round(maxBytes / 1e6)} MB.`);
+  if (asset.size > maxBytes) throw new UserError(`${asset.name} is ${Math.round(asset.size / 1e6)} MB; the limit is ${Math.round(maxBytes / 1e6)} MB.`);
   let res;
   try {
-    res = await fetch(asset.url, { headers: headers(token, 'application/octet-stream'), redirect: 'follow' });
+    // Public repos: the plain download link. Private repos need the API URL with the token.
+    res = token
+      ? await fetch(asset.url, { headers: headers(token, 'application/octet-stream'), redirect: 'follow' })
+      : await fetch(asset.browser_download_url, { headers: { 'User-Agent': 'wispwoods' }, redirect: 'follow' });
   } catch {
     throw new UserError('Download from GitHub failed.');
   }
@@ -63,7 +78,7 @@ async function downloadAsset(asset, token, dest, maxBytes) {
   const limit = new Transform({
     transform(chunk, _enc, cb) {
       seen += chunk.length;
-      if (seen > maxBytes) cb(new UserError('game.zip is larger than the size limit.'));
+      if (seen > maxBytes) cb(new UserError(`${asset.name} is larger than the size limit.`));
       else cb(null, chunk);
     },
   });
@@ -71,4 +86,4 @@ async function downloadAsset(asset, token, dest, maxBytes) {
   return seen;
 }
 
-module.exports = { parseUrl, findRelease, downloadAsset };
+module.exports = { parseUrl, findRelease, downloadAsset, repoInfo };

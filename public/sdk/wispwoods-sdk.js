@@ -1,6 +1,28 @@
 /* Wispwoods game bridge. Wispwoods adds this script to every game's index.html automatically.
    Games use window.Wispwoods: ready(), load(), save(data), submitScore(n), getScores(n).
    Calls go to the Wispwoods page around the game, which saves to the signed-in profile. */
+/* Compatibility: the game frame is sandboxed, so the browser makes some storage APIs throw instead of
+   simply being absent. Engines such as Unity check for them, so make them read as "not available"
+   (Cache API) or give in-memory stand-ins (localStorage/sessionStorage). Real saves go through Wispwoods. */
+(function () {
+  function readable(name) { try { void window[name]; return true; } catch (e) { return false; } }
+  function stub(name, value) { if (readable(name)) return; try { Object.defineProperty(window, name, { value: value, configurable: true, writable: true }); } catch (e) {} }
+  function memStore() {
+    var m = Object.create(null);
+    return {
+      getItem: function (k) { k = String(k); return k in m ? m[k] : null; },
+      setItem: function (k, v) { m[String(k)] = String(v); },
+      removeItem: function (k) { delete m[String(k)]; },
+      clear: function () { m = Object.create(null); },
+      key: function (i) { return Object.keys(m)[i] || null; },
+      get length() { return Object.keys(m).length; }
+    };
+  }
+  stub('caches', undefined);
+  stub('localStorage', memStore());
+  stub('sessionStorage', memStore());
+})();
+
 (function () {
   if (window.Wispwoods || window.parent === window) return;
   var pending = {}, next = 0;
