@@ -41,6 +41,10 @@ body.dim #shade{background:rgba(8,18,15,.45)}
 .hint{font-size:13px;color:var(--mut2);line-height:1.5}
 .wrap{width:100%;max-width:1200px;margin:0 auto;padding:0 20px}
 .hidden{display:none!important}
+body.cine #ui,body.cine #place{opacity:0;pointer-events:none}
+#ui{transition:opacity .6s}
+#replay{position:fixed;left:20px;top:92px;z-index:3}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:6;transition:opacity .45s}#fade.on{opacity:1}
 #place{position:fixed;right:16px;bottom:10px;z-index:3;font:700 15px Cinzel,serif;letter-spacing:2px;color:var(--ink);text-shadow:0 2px 8px rgba(0,0,0,.7);opacity:0;transform:translateY(6px);transition:opacity .8s,transform .8s;pointer-events:none}
 #place.show{opacity:1;transform:none}#place.gone{display:none}
 </style>
@@ -48,6 +52,8 @@ body.dim #shade{background:rgba(8,18,15,.45)}
 <canvas id="bg" aria-hidden="true"></canvas>
 <div id="shade"></div>
 <div id="place" aria-live="polite"></div>
+<div id="fade" aria-hidden="true"></div>
+<button id="replay" class="btn hidden" type="button">↻ Replay cinematic</button>
 
 
 <div id="ui">

@@ -54,6 +54,7 @@ function go(v) {
   $('navMan').classList.toggle('hidden', !(me && me.admin));
   document.body.classList.toggle('dim', v === 'play');
   W3.paused = false; W3.goTo(v);
+  document.body.classList.remove('cine'); $('replay').classList.toggle('hidden', v !== 'library');
   $('place').classList.toggle('gone', v === 'play');
   if (v === 'picker') renderPicker();
   if (v === 'library') loadLib();
@@ -65,6 +66,17 @@ function go(v) {
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); go(b.dataset.go); } });
 W3.onArrive = (n) => { const el = $('place'); if (n) el.textContent = '— ' + n + ' —'; el.classList.toggle('show', !!n); };
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('login').classList.add('hidden'); if (!$('ask').classList.contains('hidden')) $('askNo').click(); } });
+
+/* login cinematic: no UI while it plays; Esc or a click skips it */
+function playCinematic(){
+  if(!W3.cinematic||W3.still){go('library');return}
+  view='cine';['picker','library','play','manage','add','create'].forEach(x=>$('v-'+x).classList.add('hidden'));
+  $('top').classList.add('hidden');$('replay').classList.add('hidden');document.body.classList.remove('dim');document.body.classList.add('cine');W3.paused=false;
+  W3.cinematic(()=>{document.body.classList.remove('cine');go('library')});
+}
+$('replay').onclick=()=>{$('fade').classList.add('on');setTimeout(()=>{playCinematic();setTimeout(()=>$('fade').classList.remove('on'),120)},460)};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('cine'))W3.skipCinematic()});
+addEventListener('pointerdown',()=>{if(document.body.classList.contains('cine'))W3.skipCinematic()});
 
 /* ---------- profiles ---------- */
 function initials(n) { const w = String(n).trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); }
@@ -89,7 +101,7 @@ $('lgForm').onsubmit = async (e) => {
   $('lgGo').disabled = true;
   try {
     const r = await api('POST', '/api/login', { id: pending.id, password: $('lgPw').value, remember: $('lgRemember').checked });
-    signedIn(r.me); $('login').classList.add('hidden'); go('library');
+    signedIn(r.me); $('login').classList.add('hidden'); playCinematic();
   } catch (x) { err.textContent = x.message; err.classList.remove('hidden'); $('lgPw').select(); }
   finally { $('lgGo').disabled = false; }
 };
