@@ -14,13 +14,13 @@ An immersive, low-poly fantasy forest. The app is not a game itself, but it shou
 
 ## Places and camera flights
 
-Working prototype: `prototype/index.html`. Each screen has its own place in one large world; changing screens flies the camera up over the treetops, across the land and down into the next place (2–4 s, eased). Sky, fog and light blend by position on the way. The place name fades in on arrival.
+Working prototype: `prototype/index.html`. Each screen has its own place, miles apart in one large world with ridged mountain ranges between them and a ring of giant snow-capped peaks on the horizon. Changing screens launches a fast flight (about 2 s): a hard climb above the ridges, a rush across, a braking dive into the next place, with a wide field-of-view kick, speed streaks and the haze pulled back. Sky, fog and light blend by position on the way. The place name fades in on arrival.
 
 | Screen | Place | Mood |
 | --- | --- | --- |
 | Who's playing | Firefly Glade | Dusk forest clearing, path, wisps, fireflies |
-| Library / play | Crystal Hollow | Night; giant glowing mushrooms, crystal spires, rising spores |
-| Manage | Highwatch Keep | Golden hour; mountains, pines, snow, castle, waterfall |
+| Library / play | The Wispwood Citadel | Golden afternoon; castle on a mound in a wide valley, two wall rings, town, roads, fields, townsfolk and carts, windmills, chimney smoke, a circling dragon, balloons |
+| Manage | Crystal Hollow | Night; giant glowing mushrooms, crystal spires, rising spores |
 | Add game | Skyfall Isles | Bright lake, floating islands with waterfalls |
 | Create profile | Emberleaf Vale | Autumn woods, falling leaves, stone circle |
 

@@ -13,7 +13,7 @@ One self-hosted web app that hosts many browser games. Every game lives in its o
 | Name | Wispwoods | Decided |
 | Who uses it | Family, over Tailscale only. No public exposure, no port forwarding. | Decided |
 | Kind of games | Browser-only (HTML/JS/canvas/WebGL/WebAssembly, Godot or Unity web exports). No per-game server processes. | Proposed; waiting to confirm nothing needs real-time multiplayer |
-| How games are built | **Option A:** each game repo builds itself with GitHub Actions and publishes a `game.zip` Release asset. Wispwoods only downloads and unpacks. No game code runs on the server. | Recommended; not yet confirmed |
+| How games are built | **Option A:** each game repo builds itself with GitHub Actions and publishes a `game.zip` Release asset. Wispwoods only downloads and unpacks. No game code runs on the server. The admin adds a game by pasting its repo link (or a release / `game.zip` link) in Manage → Add game. | Decided |
 | Profiles | Netflix-style "Who's playing?" screen listing every profile. Each profile has a password. | Decided |
 | Password recovery | Optional recovery email per profile. Recommendation: build admin reset first; add email later (it needs an outgoing mail account in `.env`). Password vs 4-digit PIN still open. | Open |
 | Admin | One admin profile manages games and profiles. | Assumed; to confirm |
@@ -56,10 +56,9 @@ Browser ──Tailscale──▶ Wispwoods container (one port)
 2. Recovery email now, or admin reset first? Password or PIN?
 3. Who is admin?
 4. Public or private game repos? (Private needs a GitHub token in `.env`.)
-5. Confirm build option A.
-6. Your comfort with GitHub Actions and web development.
-7. Port.
-8. Backend language preference.
+5. Your comfort with GitHub Actions and web development.
+6. Port.
+7. Backend language preference.
 
 ## Next steps
 
