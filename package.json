@@ -1,0 +1,19 @@
+{
+  "name": "wispwoods",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted family game library with an immersive low-poly 3D interface",
+  "license": "MIT",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "vendor": "node scripts/vendor.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "three": "0.128.0",
+    "yauzl": "3.2.0"
+  }
+}

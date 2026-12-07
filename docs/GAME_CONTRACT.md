@@ -1,13 +1,12 @@
-# Wispwoods game contract (DRAFT)
+# Wispwoods game contract (v1)
 
-> Status: **draft**. Details marked *(draft)* may change before Wispwoods is built.
 > Paste this whole document into the instructions of any LLM that makes a game for Wispwoods.
 
 Wispwoods is a self-hosted game library. It installs a game by downloading a ready-built zip from the game's GitHub Releases and serving its files in the browser. Wispwoods never builds or runs your repo's code on its server. Follow every rule below.
 
 ## 1. What a game is
 
-- A **browser-only** game: HTML, CSS, JavaScript, canvas, WebGL, WebAssembly, or a web export from an engine (Godot, Unity, etc.).
+- A **browser-only** game: HTML, CSS, JavaScript, canvas, WebGL, WebAssembly, or a web export from an engine (Godot, Unity, etc.). Engine exports that need browser storage or `SharedArrayBuffer` (threads) are not supported yet; see section 6.
 - **No server of its own.** No backend process, no database, no required calls to outside services. The only server the game may talk to is Wispwoods, through the API in section 5.
 - It must work **offline** once loaded. Bundle every asset (images, audio, fonts, libraries) in the zip. Don't load anything from CDNs.
 - No ads, analytics or trackers.
@@ -45,51 +44,59 @@ The game is served from a sub-folder, `/games/<id>/`, not from the site root.
     "saves": true,
     "highScores": true
   },
-  "input": ["keyboard", "touch"],
-  "crossOriginIsolated": false
+  "input": ["keyboard", "touch"]
 }
 ```
 
 | Field | Required | Rules |
 | --- | --- | --- |
-| `id` | yes | Lowercase letters, digits and `-` only. Unique. Never changes after the first release. |
-| `name` | yes | Display name, max 40 characters. |
-| `description` | yes | Max 200 characters. |
+| `id` | yes | Lowercase letters, digits and `-` only, max 64 characters. Unique. Never changes after the first release (it is the key for everyone’s saves and scores). |
+| `name` | yes | Display name, max 60 characters. |
+| `description` | yes | One or two sentences, max 300 characters. |
 | `version` | yes | Semantic version. Must match the release tag without the `v` (tag `v1.2.0` → `"1.2.0"`). |
-| `thumbnail` | yes | Relative path to a 16:9 image, 640×360 or larger, under 500 KB. |
+| `thumbnail` | yes | Relative path to a 16:9 PNG, JPG or WebP inside the zip, 640×360 or larger, under 500 KB. |
 | `features.saves` | yes | `true` if the game uses the save API. |
 | `features.highScores` | yes | `true` if the game submits scores. |
 | `input` | no | Any of `keyboard`, `mouse`, `touch`, `gamepad`. |
-| `crossOriginIsolated` | no | `true` if the game needs `SharedArrayBuffer` (for example, Godot 4 web exports with threads). Wispwoods then serves it with the needed headers. *(draft)* |
 
-## 5. Wispwoods API (saves and high scores) *(draft)*
+## 5. Wispwoods API (saves and high scores)
 
-The game runs inside a sandboxed frame. It talks to Wispwoods through a small script that Wispwoods provides. Saves and scores belong to whichever profile is signed in; the game never handles accounts.
+Wispwoods adds a small script to your `index.html` automatically when it serves the game. **Do not include it yourself.** It gives you `window.Wispwoods`. Saves and scores belong to whichever profile is signed in; the game never handles accounts.
 
 ```js
-// Available as window.Wispwoods when running inside Wispwoods; undefined otherwise.
+// window.Wispwoods exists when running inside Wispwoods; it is undefined when you test locally.
 const ww = window.Wispwoods;
 
 if (ww) {
-  await ww.ready();                    // resolves when the bridge is connected
-  const data = await ww.load();        // your last saved object, or null
-  await ww.save({ level: 3, coins: 120 }); // any JSON-serialisable object, max 1 MB
-  await ww.submitScore(4821);          // a number; higher is better
-  const top = await ww.getScores(10);  // [{ profile, score, at }, ...]
+  const { profile } = await ww.ready();       // name of the signed-in profile
+  const data = await ww.load();               // your last saved object, or null
+  await ww.save({ level: 3, coins: 120 });    // any JSON-serialisable value, max 1 MB
+  const { best } = await ww.submitScore(4821); // a number; higher is better. Returns this profile's best.
+  const top = await ww.getScores(10);         // [{ profile, score, at }, ...] best first, max 20
 }
 ```
 
 Rules:
-- **Check whether `window.Wispwoods` exists.** If it doesn't, the game must still run (for local testing). Fall back to no saving, or to `localStorage`.
-- **Don't rely on `localStorage` or IndexedDB for progress inside Wispwoods.** Use `save` and `load`, so progress follows the profile across devices.
-- Save at sensible moments: level end, checkpoint, or pause. Don't save every frame.
+- **Check whether `window.Wispwoods` exists.** If it doesn't, the game must still run (for local testing) without saving.
+- Every call returns a Promise and can reject (for example, if the network drops). Catch errors; never let a failed save crash the game.
+- Each profile keeps **one best score** per game. Only submit numbers where higher is better (for "fastest time" games, submit a converted score).
+- Save at sensible moments: level end, checkpoint, pause, game over. Don't save every frame.
 
-## 6. Behaviour in the frame
+## 6. The sandbox
 
+Wispwoods runs each game in a sandboxed frame with no origin of its own. In practice:
+
+- **`localStorage`, `sessionStorage`, IndexedDB and cookies are blocked** (they throw). Keep progress in `Wispwoods.save` / `load`. Wrap any storage use in `try/catch`.
+- Your own files load fine with relative paths (`fetch('./levels/1.json')`, images, audio, `.wasm`, ES modules).
+- No popups, new windows, form submission, downloads or top-level navigation.
+- Pointer lock, gamepads and audio work. Fullscreen: Wispwoods has a Fullscreen button; don't rely on your own.
+- No outside network requests.
+
+Behaviour in the frame:
 - Fill the frame and handle resize. Don't assume a fixed window size.
-- Support fullscreen if you can; Wispwoods also has its own fullscreen button.
 - Pause when the tab is hidden (`visibilitychange`).
 - Start audio only after the first click or keypress (browsers block it before then).
+- Take keyboard focus on the first click; the frame may not have focus until then.
 - Support touch where it makes sense; family members may play on tablets.
 
 ## 7. Publishing a release (GitHub Actions)
@@ -129,7 +136,7 @@ To release: update `version` in `game.json`, commit, then `git tag v1.2.0 && git
 
 ## 8. Limits
 
-- `game.zip` under 100 MB *(draft)*.
+- `game.zip` under 200 MB, under 500 MB and 20,000 files when unpacked.
 - No files outside the zip are fetched at runtime.
 - The game must not try to read or change anything outside its own frame.
 
@@ -140,5 +147,6 @@ To release: update `version` in `game.json`, commit, then `git tag v1.2.0 && git
 - [ ] `game.json` valid, `version` matches the tag
 - [ ] Thumbnail is 16:9, under 500 KB
 - [ ] Runs with `window.Wispwoods` missing
+- [ ] Doesn’t depend on `localStorage` / IndexedDB
 - [ ] No outside network requests
 - [ ] Pauses when hidden; resizes correctly

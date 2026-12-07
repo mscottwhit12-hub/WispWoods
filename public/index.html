@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wispwoods</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 30 30%22%3E%3Cpolygon points=%2215,2 27,10 15,14%22 fill=%22%239BD06B%22/%3E%3Cpolygon points=%2215,2 3,10 15,14%22 fill=%22%23C4E98E%22/%3E%3Cpolygon points=%223,10 15,14 15,28%22 fill=%22%236FAE4E%22/%3E%3Cpolygon points=%2227,10 15,14 15,28%22 fill=%22%234F8F42%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, enchanted, family-friendly; a menu you walk into, not a game.
+   IDEA: a forest clearing at dusk where each game is a lantern-lit stone on the path.
+   PICTURE: live low-poly Three.js forest (wisps, fireflies, crystals, a far castle) behind everything.
+   COLOUR+TYPE: deep forest #12241C, firefly amber, moss, crystal violet; Cinzel display + Nunito body.
+   LAYOUT: floating forest-glass panels; camera glides to a new spot for each screen. */
+:root{color-scheme:dark;--bg:#12241C;--panel:rgba(14,26,22,.74);--panel2:rgba(8,18,15,.6);--line:rgba(255,233,180,.17);--ink:#F3EEDD;--mut:#D6D0BA;--mut2:#B9B39D;--amber:#FFC86B;--moss:#BFE39A;--bad:#FFB4A0;--onamber:#1B2A22}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+</style>
+</head>
+<body>
+<style>
+#bg{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;background:linear-gradient(#183540,#3d6a66 60%,#1e3d26)}
+#warp{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0 2.2deg,rgba(255,255,255,.22) 2.2deg 2.6deg,rgba(255,255,255,0) 2.6deg 5.1deg);-webkit-mask:radial-gradient(circle at 50% 50%,transparent 22%,#000 75%);mask:radial-gradient(circle at 50% 50%,transparent 22%,#000 75%)}
+#shade{position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(8,18,15,.5),rgba(8,18,15,.05) 35%,rgba(8,18,15,.15) 60%,rgba(8,18,15,.7));transition:background .6s}
+body.dim #shade{background:rgba(8,18,15,.45)}
+#ui{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;justify-content:center;white-space:nowrap}
+.btn:hover{border-color:rgba(255,233,180,.4)}
+.btn.pri{background:var(--amber);color:var(--onamber);border:0;box-shadow:0 0 24px rgba(255,200,107,.3)}
+.btn.pri:hover{background:#FFD68C}
+.btn.bad{background:transparent;color:var(--bad);border-color:rgba(255,140,110,.45)}
+.btn[disabled]{opacity:.5;cursor:default}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:14px;font-weight:700;color:var(--mut)}
+.inp{height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(8,18,15,.6);font-size:16px;width:100%}
+.inp:focus{border-color:var(--amber);outline:none}
+.hint{font-size:13px;color:var(--mut2);line-height:1.5}
+.wrap{width:100%;max-width:1200px;margin:0 auto;padding:0 20px}
+.hidden{display:none!important}
+#place{position:fixed;right:16px;bottom:10px;z-index:3;font:700 15px Cinzel,serif;letter-spacing:2px;color:var(--ink);text-shadow:0 2px 8px rgba(0,0,0,.7);opacity:0;transform:translateY(6px);transition:opacity .8s,transform .8s;pointer-events:none}
+#place.show{opacity:1;transform:none}#place.gone{display:none}
+</style>
+
+<canvas id="bg" aria-hidden="true"></canvas>
+<div id="warp" aria-hidden="true"></div>
+<div id="shade"></div>
+<div id="place" aria-live="polite"></div>
+
+
+<div id="ui">
+
+<style>
+#top{position:sticky;top:0;z-index:2;padding:14px 0}
+#top .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:8px 10px 8px 16px}
+.logo{display:flex;align-items:center;gap:10px;font-family:Cinzel,serif;font-weight:700;font-size:22px;letter-spacing:2px;background:none;border:0;cursor:pointer;padding:6px 0}
+.nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.nav button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 0;font-weight:700;font-size:15px;color:var(--mut);cursor:pointer}
+.nav button.on{color:var(--ink);border-color:var(--amber)}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:rgba(8,18,15,.55);width:220px}
+.search input{border:0;background:none;outline:none;width:100%;font-size:15px}
+.mini{--c:#E9B949;width:44px;height:44px;position:relative;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border:0;cursor:pointer;background:conic-gradient(color-mix(in srgb,var(--c),#fff 30%) 0 60deg,var(--c) 60deg 120deg,color-mix(in srgb,var(--c),#000 30%) 120deg 240deg,color-mix(in srgb,var(--c),#000 12%) 240deg 300deg,color-mix(in srgb,var(--c),#fff 40%) 300deg);font:700 14px Cinzel,serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+@media(max-width:700px){.search{width:100%}.tools{width:100%}}
+</style>
+<header id="top" class="hidden">
+  <div class="wrap"><div class="bar panel">
+    <div class="nav">
+      <button class="logo" data-go="library" aria-label="Wispwoods home"><svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true"><polygon points="15,2 27,10 15,14" fill="#9BD06B"/><polygon points="15,2 3,10 15,14" fill="#C4E98E"/><polygon points="3,10 15,14 15,28" fill="#6FAE4E"/><polygon points="27,10 15,14 15,28" fill="#4F8F42"/></svg>WISPWOODS</button>
+      <button data-go="library" id="navLib">Library</button>
+      <button data-go="manage" id="navMan">Manage</button>
+    </div>
+    <div class="tools">
+      <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9B39D" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search games" aria-label="Search games"></label>
+      <button class="btn" id="motionBtn" aria-pressed="false" title="Still background">Motion: on</button>
+      <button class="mini" id="me" aria-label="Switch profile"></button>
+    </div>
+  </div></div>
+</header>
+
+<style>
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;padding:40px 20px 70px;text-align:center}
+.bigtitle{font-size:clamp(38px,6vw,62px);text-shadow:0 4px 18px rgba(0,0,0,.55)}
+.profiles{display:flex;flex-wrap:wrap;justify-content:center;gap:30px}
+.ptile{background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:12px;padding:6px}
+.gemwrap{position:relative;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45));transition:transform .2s}
+.ptile:hover .gemwrap,.ptile:focus-visible .gemwrap{transform:translateY(-6px) scale(1.04)}
+.gem{--c:#E9B949;width:136px;height:150px;position:relative;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:conic-gradient(color-mix(in srgb,var(--c),#fff 32%) 0 60deg,color-mix(in srgb,var(--c),#fff 6%) 60deg 120deg,color-mix(in srgb,var(--c),#000 28%) 120deg 180deg,color-mix(in srgb,var(--c),#000 44%) 180deg 240deg,color-mix(in srgb,var(--c),#000 14%) 240deg 300deg,color-mix(in srgb,var(--c),#fff 42%) 300deg)}
+.gem::after{content:"";position:absolute;inset:25%;clip-path:inherit;background:color-mix(in srgb,var(--c),#fff 14%)}
+.gem b{position:absolute;inset:0;display:grid;place-items:center;z-index:1;font:700 34px Cinzel,serif;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+.gem.add{background:rgba(14,26,22,.6)}.gem.add::after{display:none}
+.badge{position:absolute;top:-4px;right:-14px;font-size:11px;font-weight:700;letter-spacing:1px;padding:3px 8px;border-radius:6px;background:var(--onamber);color:var(--amber);border:1px solid rgba(255,200,107,.5)}
+.pill{font-size:17px;font-weight:700;padding:5px 14px;border-radius:999px;background:rgba(14,26,22,.7);border:1px solid var(--line)}
+.modal{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;background:rgba(5,12,10,.55)}
+.modal .box{width:100%;max-width:400px;padding:26px;display:flex;flex-direction:column;gap:16px;align-items:stretch;text-align:left}
+</style>
+<section id="v-picker" class="center hidden">
+  <h1 class="bigtitle">Who's playing?</h1>
+  <div class="profiles" id="plist"></div>
+  <p class="pill" style="font-size:15px;font-weight:600;margin:0">Each profile keeps its own saves and high scores.</p>
+</section>
+
+<div id="login" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lgName">
+  <form class="box panel" id="lgForm">
+    <div style="display:flex;align-items:center;gap:14px"><div class="gemwrap"><div class="gem" id="lgGem" style="width:64px;height:72px"><b style="font-size:20px"></b></div></div><h2 id="lgName" style="font-size:28px"></h2></div>
+    <div class="field"><label for="lgPw">Password</label><input class="inp" id="lgPw" type="password" autocomplete="current-password"></div>
+    <label class="hint" style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="lgRemember" checked style="width:18px;height:18px;accent-color:#FFC86B"> Keep me signed in on this device</label>
+    <p class="hint hidden" id="lgErr" role="alert" style="margin:0;color:var(--bad)"></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" type="submit" id="lgGo">Sign in</button><button class="btn" type="button" id="lgCancel">Cancel</button></div>
+    <details class="hint"><summary style="cursor:pointer;color:var(--amber);font-weight:700">Forgot password?</summary><p style="margin:8px 0 0">Ask an admin to set a new one in Manage → Profiles.</p></details>
+  </form>
+</div>
+
+<style>
+.lib{padding:150px 0 70px;display:flex;flex-direction:column;gap:34px}
+.hero{max-width:560px;padding:26px 28px;display:flex;flex-direction:column;gap:12px}
+.eyebrow{font-size:13px;font-weight:700;color:var(--amber);letter-spacing:1.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.card{text-align:left;padding:0;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;box-shadow:0 16px 30px rgba(0,0,0,.35);transition:transform .2s,border-color .2s}
+.card:hover,.card:focus-visible{transform:translateY(-4px);border-color:rgba(255,200,107,.5)}
+.thumb{height:140px;display:block;width:100%}
+.card .tx{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(155,208,107,.16);color:var(--moss)}
+.empty{padding:28px;text-align:center}
+</style>
+<section id="v-library" class="hidden"><div class="wrap lib">
+  <div id="hero"></div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="font-size:28px;text-shadow:0 2px 10px rgba(0,0,0,.5)">All games</h2><span class="hint" style="color:var(--mut)">Recently played first</span></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div></section>
+
+<style>
+.play{flex:1;display:flex;flex-direction:column;gap:16px;padding:0 20px 24px}
+.pbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:8px 10px}
+.pmain{flex:1;display:flex;flex-wrap:wrap;gap:16px}
+.stage{flex:999 1 620px;min-height:460px;position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,233,180,.25);box-shadow:0 20px 50px rgba(0,0,0,.5);background:#1d3b42}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#000}
+.side{flex:1 1 280px;display:flex;flex-direction:column;gap:16px}
+.side .panel{padding:18px;display:flex;flex-direction:column;gap:10px}
+.srow{display:flex;align-items:center;gap:10px;font-size:15px}
+.srow .r{width:18px;color:var(--mut2)}.srow .n{flex:1}.srow .s{font-weight:700;font-variant-numeric:tabular-nums}
+.chip{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.saved{color:var(--moss);font-weight:700;font-size:14px}
+</style>
+<section id="v-play" class="hidden"><div class="play">
+  <div class="pbar panel">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><button class="btn" data-go="library">← Library</button><h1 id="pTitle" style="font-size:22px"></h1><span class="hint" id="pVer"></span></div>
+    <div style="display:flex;align-items:center;gap:12px"><span class="saved" id="pSaved" aria-live="polite"></span><button class="btn" id="fsBtn" aria-label="Fullscreen">⤢ Fullscreen</button></div>
+  </div>
+  <div class="pmain">
+    <div class="stage" id="stage"></div>
+    <div class="side">
+      <div class="panel"><h2 style="font-size:17px">Family high scores</h2><div id="scores"></div></div>
+      <div class="panel"><h2 style="font-size:17px">Your save</h2><p class="hint" style="margin:0">Stored on your profile, so it follows you to any device on the tailnet.</p><p style="margin:0;font-size:14px;color:var(--mut)" id="saveInfo"></p><button class="btn bad" id="resetSave" style="align-self:flex-start">Reset my progress</button></div>
+      <p class="hint" style="margin:0">In the real app the world behind pauses while a game runs.</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.man{padding:30px 0 70px;display:flex;flex-direction:column;gap:22px}
+.tbl{overflow-x:auto}
+table{width:100%;min-width:760px;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut2);font-weight:700;padding:12px 16px}
+td{padding:14px 16px;border-top:1px solid rgba(255,233,180,.08);vertical-align:middle}
+.st{font-size:13px;font-weight:700;padding:4px 10px;border-radius:6px;white-space:nowrap}
+.st.ok{background:rgba(91,227,161,.14);color:#8FEBBE}.st.up{background:rgba(255,200,107,.16);color:var(--amber)}.st.busy{background:rgba(142,124,240,.2);color:#C9C0FF}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--mut)}
+</style>
+<section id="v-manage" class="hidden"><div class="wrap man">
+  <div style="display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:flex-end">
+    <div><h1 style="font-size:36px;text-shadow:0 2px 10px rgba(0,0,0,.5)">Manage</h1><p class="hint" style="margin:6px 0 0;color:var(--mut)">Admins only. Wispwoods checks GitHub for new releases every night, or when you ask.</p></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="checkAll">⟳ Check for updates</button><button class="btn pri" data-go="add">+ Add game</button></div>
+  </div>
+  <div class="panel tbl"><table><thead><tr><th>Game</th><th>Repo</th><th>Installed</th><th>Status</th><th style="text-align:right">Actions</th></tr></thead><tbody id="gRows"></tbody></table></div>
+  <h2 style="font-size:24px;margin-top:10px;text-shadow:0 2px 10px rgba(0,0,0,.5)">Profiles</h2>
+  <div class="panel tbl"><table><thead><tr><th>Profile</th><th>Role</th><th>Recovery email</th><th style="text-align:right">Actions</th></tr></thead><tbody id="pRows"></tbody></table></div>
+</div></section>
+
+<style>
+.add{padding:30px 0 70px;max-width:760px;display:flex;flex-direction:column;gap:20px}
+.checks{padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.ck{display:flex;gap:12px;align-items:center;font-size:15px}.ck i{font-style:normal;width:20px;text-align:center}.ck .d{margin-left:auto;color:var(--mut2);font-size:14px}
+.prev{display:flex;flex-wrap:wrap;overflow:hidden}
+.prev .thumb{flex:0 0 220px;height:auto;min-height:140px;width:220px}
+</style>
+<section id="v-add" class="hidden"><div class="wrap add">
+  <button class="btn" data-go="manage" style="align-self:flex-start">← Back to Manage</button>
+  <h1 style="font-size:36px;text-shadow:0 2px 10px rgba(0,0,0,.5)">Add a game</h1>
+  <form id="addForm" class="field"><label for="url">GitHub repo URL</label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><input class="inp mono" id="url" style="flex:1 1 320px;font-size:15px;color:var(--ink)" placeholder="https://github.com/owner/repo"><button class="btn" type="submit">Check repo</button></div>
+  </form>
+  <div id="addOut"></div>
+</div></section>
+
+<section id="v-create" class="center hidden">
+  <form id="cForm" class="panel" style="width:100%;max-width:820px;padding:28px;display:flex;flex-wrap:wrap;gap:36px;text-align:left">
+    <div style="flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;margin:0 auto">
+      <div class="gemwrap"><div class="gem" id="cGem"><b></b></div></div>
+      <div id="sw" style="display:grid;grid-template-columns:repeat(3,44px);gap:10px" role="radiogroup" aria-label="Profile colour"></div>
+    </div>
+    <div style="flex:1 1 320px;display:flex;flex-direction:column;gap:16px">
+      <h1 style="font-size:36px" id="cTitle">New profile</h1><p class="hint hidden" id="cSetup" style="margin:0;color:var(--mut)">Welcome to Wispwoods. This first profile is the admin: it adds and removes games and manages profiles.</p>
+      <div class="field"><label for="cName">Name</label><input class="inp" id="cName" maxlength="16" required></div>
+      <div class="field"><label for="cPw">Password</label><input class="inp" id="cPw" type="password" autocomplete="new-password"><span class="hint">At least 4 characters. A 4-digit PIN is fine for kids.</span></div>
+      <div class="field"><label for="cEm">Recovery email <span style="font-weight:400;color:var(--mut2)">(optional)</span></label><input class="inp" id="cEm" type="email" placeholder="name@example.com"><span class="hint">Kept for password recovery. Never shown on the profile screen.</span></div>
+      <p class="hint hidden" id="cErr" style="color:var(--bad);margin:0"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" type="submit">Create profile</button><button class="btn" type="button" data-go="picker" id="cCancel">Cancel</button></div>
+    </div>
+  </form>
+</section>
+
+<div id="ask" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="askT">
+  <form class="box panel" id="askForm"><h2 id="askT" style="font-size:24px"></h2><p id="askB" style="margin:0;color:var(--mut)"></p>
+    <div class="field hidden" id="askInW"><label for="askIn" id="askInL"></label><input class="inp" id="askIn" type="password" autocomplete="new-password"></div>
+    <label class="hint hidden" id="askChkW" style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="askChk" checked style="width:18px;height:18px;accent-color:#FFC86B"> <span id="askChkL"></span></label>
+    <p class="hint hidden" id="askErr" role="alert" style="margin:0;color:var(--bad)"></p>
+    <div style="display:flex;gap:10px"><button class="btn" id="askOk" type="submit"></button><button class="btn" id="askNo" type="button">Cancel</button></div></form>
+</div>
+</div>
+
+
+<script src="/vendor/three.min.js"></script>
+<script src="/world.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
