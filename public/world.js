@@ -230,21 +230,24 @@ if(window.THREE)try{
     if(!started||W3.still){cp.copy(s.p);cl.copy(s.l);fl=null;W3.onArrive(name);return}
     const a=cp.clone(),b=s.p.clone(),dist=Math.hypot(b.x-a.x,b.z-a.z);
     if(dist<2){fl={simple:1,t:0,dur:.8,p0:a,p1:b,l0:cl.clone(),l1:s.l.clone(),name};return}
-    const N=Math.max(14,Math.round(dist/40)),ux=(b.x-a.x)/dist,uz=(b.z-a.z)/dist,gnd=[],pts=[];
-    for(let i=0;i<=N;i++){const f=i/N,x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f;let g=-1e9;for(const o of [-45,-22,0,22,45])g=Math.max(g,hgt(x+o*ux,z+o*uz),hgt(x-o*uz,z+o*ux));gnd.push(g)}
-    const mx=gnd.map((_,i)=>Math.max(...gnd.slice(Math.max(0,i-2),i+3))),sm=mx.map((_,i)=>{const w=mx.slice(Math.max(0,i-2),i+3);return w.reduce((q,v)=>q+v,0)/w.length});
-    for(let i=0;i<=N;i++){const f=i/N,w=ss(0,.1,f)*ss(1,.9,f),line=a.y+(b.y-a.y)*f;pts.push(new T.Vector3(a.x+(b.x-a.x)*f,Math.max(line*(1-w)+(sm[i]+38)*w,gnd[i]+9),a.z+(b.z-a.z)*f))}
-    pts[0]=a;pts[N]=b;
-    fl={curve:new T.CatmullRomCurve3(pts,false,'centripetal'),t:0,dur:2.3+dist/2600,l0:cl.clone(),l1:s.l.clone(),name};W3.onArrive('')};
+    /* one smooth arc: ease up to a cruise height above every ridge on the route, hold it, ease down */
+    const N=Math.max(24,Math.round(dist/30)),ux=(b.x-a.x)/dist,uz=(b.z-a.z)/dist,gnd=[];
+    for(let i=0;i<=N;i++){const f=i/N,x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f;let g=-1e9;for(const o of [-40,0,40])g=Math.max(g,hgt(x-o*uz,z+o*ux));gnd.push(g)}
+    const cruise=Math.max(...gnd.slice(1,N),a.y,b.y)+45;
+    const up=(w,f)=>a.y+(cruise-a.y)*ss(0,w,f),down=(w,f)=>b.y+(cruise-b.y)*ss(1,1-w,f);
+    const clears=(fn,w,from,to)=>{for(let i=1;i<N;i++){const f=i/N;if(f<from||f>to)continue;if(fn(w,f)<gnd[i]+12)return false}return true};
+    let wu=.06,wd=.06;for(const w of [.32,.24,.17,.11,.06])if(clears(up,w,0,.5)){wu=w;break}
+    for(const w of [.32,.24,.17,.11,.06])if(clears(down,w,.5,1)){wd=w;break}
+    fl={at:f=>new T.Vector3(a.x+(b.x-a.x)*f,f<.5?up(wu,f):down(wd,f),a.z+(b.z-a.z)*f),t:0,dur:4.6+dist/1300,l0:cl.clone(),l1:s.l.clone(),name};W3.onArrive('')};
 
   let mx=0,my=0;addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
   const size=()=>{R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};size();addEventListener('resize',size);
   let last=performance.now(),t=0,placed=false;
   const tick=now=>{requestAnimationFrame(tick);const raw=Math.min(.25,(now-last)/1000),dt=Math.min(.05,raw);last=now;started=true;if(W3.paused)return;
     let rush=0;
-    if(fl){fl.t=Math.min(1,fl.t+raw/fl.dur);const k=fl.t,A=.16,V=1/(1-A),e=k<A?V*k*k/(2*A):k>1-A?1-V*(1-k)**2/(2*A):V*(k-A/2);
+    if(fl){fl.t=Math.min(1,fl.t+raw/fl.dur);const k=fl.t,A=.2,V=1/(1-A),e=k<A?V*k*k/(2*A):k>1-A?1-V*(1-k)**2/(2*A):V*(k-A/2);
       if(fl.simple){cp.lerpVectors(fl.p0,fl.p1,e);cl.lerpVectors(fl.l0,fl.l1,e)}
-      else{rush=Math.min(1,k/A,(1-k)/A);cp.copy(fl.curve.getPointAt(e));const ah=fl.curve.getPointAt(Math.min(1,e+.025));ah.y-=5;if(e<.06)cl.lerpVectors(fl.l0,ah,ss(0,.06,e));else if(e>.92)cl.lerpVectors(ah,fl.l1,ss(.92,1,e));else cl.copy(ah)}
+      else{rush=Math.min(1,k/A,(1-k)/A);cp.copy(fl.at(e));const ah=fl.at(Math.min(1,e+.025));ah.y-=14;if(e<.06)cl.lerpVectors(fl.l0,ah,ss(0,.06,e));else if(e>.92)cl.lerpVectors(ah,fl.l1,ss(.92,1,e));else cl.copy(ah)}
       if(fl.t>=1){W3.onArrive(fl.name);fl=null}}
     cam.fov=55+12*rush;cam.updateProjectionMatrix();scene.fog.far=1600+500*rush;scene.fog.near=140;
     if(!W3.still)t+=dt;
