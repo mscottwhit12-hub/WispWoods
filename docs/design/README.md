@@ -26,6 +26,30 @@ Working prototype: `prototype/index.html`. Each screen has its own place, miles 
 
 Motion is on by default, with a switch to turn it off.
 
+## The login cinematic: the Heartroot cavern
+
+Plays once after signing in with a password (about 23 s, no UI; Esc or click skips; "Replay cinematic" at the top left of the Citadel screen). Path: Firefly Glade → cave mouth in the northern hillside → crystal-lined cave road down → the Heartroot cavern, circling three-quarters of the way round → second cave road up → out at ground level in the Citadel valley → castle view.
+
+### The Rootkin (why everything is there)
+
+| What you see | Who / why |
+| --- | --- |
+| The Heartroot (tree of life) | The reason the cavern is lived in: it keeps the cavern warm, its glowing fruit lights and feeds the people, its pale branch tips glow. |
+| Skylight and light shafts | Sun reaches the floor and the terrace gardens; smoke from every hearth escapes through it. |
+| Cliff terraces (6 levels) | The walls are too steep to live on, so the Rootkin carved flat ledges: one clan per level, every home facing the tree. Parapets at the edge keep children from falling. |
+| Pod homes against the cliff | Round wooden houses with thatch or moss roofs, doors facing the tree, glowing window bands, some with chimneys. |
+| Planter boxes at terrace edges | Gardens placed where the skylight light lands; crops in greens, yellows and oranges. |
+| Council hearths on round platforms | Each clan level's meeting and cooking place: stone fire ring, cauldron on a tripod, log benches, people gathered round, smoke rising. |
+| Kitchens and market stalls | Smaller fires with cooks between homes; stalls with pastel awnings for trading. |
+| Carved stairs | Link each terrace level to the next along the cliff face. |
+| Basket lifts | Haul water from the falls and food between levels; baskets move up and down on ropes. |
+| Rope bridges to the trunk | Carry daily offerings and fruit harvests; people crossing. They arrive at shrine rings on the trunk lined with lanterns. |
+| Standing stones round the pool | Festival gathering place; pilgrims walk circles around the pool with small offering lights. |
+| Prayer-flag strings | From the top terrace up into the canopy. |
+| Lantern strings and crystal lamps | Light every terrace; the pastel crystals are mined from the cave roads. |
+| Cave roads with hanging lamps | The Rootkin's trade routes to the Glade and the Citadel. |
+| Waterfalls | Fresh water from high ledges. |
+
 ## Tokens (from the concept screens)
 
 | Role | Value |
