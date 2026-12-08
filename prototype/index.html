@@ -254,10 +254,10 @@ const prof=id=>S.profiles.find(p=>p.id===id);
 const W3={ok:false,paused:false,still:false,goTo(){},onArrive(){}};
 if(window.THREE)try{
   const T=THREE,cv=$('bg');
-  const R=new T.WebGLRenderer({canvas:cv,antialias:true});
+  const R=new T.WebGLRenderer({canvas:cv,antialias:true,logarithmicDepthBuffer:true});
   R.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
   const scene=new T.Scene();scene.fog=new T.Fog(0x8aa8b0,140,1600);
-  const cam=new T.PerspectiveCamera(55,1,.5,14000);
+  const cam=new T.PerspectiveCamera(55,1,1,14000);
   let seed=11;const rand=()=>(seed=seed*16807%2147483647)/2147483647;
   const rnd=(a,b)=>a+rand()*(b-a),pick=a=>a[Math.floor(rand()*a.length)];
   const C=h=>new T.Color(h);
@@ -286,7 +286,11 @@ if(window.THREE)try{
   const pathX=z=>Math.sin(z*.045)*7;
   const place=(x,z)=>{let best=0,bk=null;for(const k of PK){const p=P[k],d=Math.hypot(x-p.c[0],z-p.c[1]);if(d>=p.rout)continue;const v=ss(p.rout,p.rin,d);if(v>best){best=v;bk=k}}return [bk,best]};
   const mount=(x,z)=>25+fbm(x/700,z/700)*45+ridge(x/420,z/420)*250;
-  const hgt=(x,z)=>{const [k,v]=place(x,z);if(!k)return mount(x,z);return v>=1?P[k].loc(x,z):mount(x,z)*(1-v)+P[k].loc(x,z)*v};
+  const hgt0=(x,z)=>{const [k,v]=place(x,z);if(!k)return mount(x,z);return v>=1?P[k].loc(x,z):mount(x,z)*(1-v)+P[k].loc(x,z)*v};
+  /* cave mouths: the ground is cut away wherever it would poke into the first stretch of a tunnel */
+  const carves=[];
+  const hgt=(x,z)=>{let h=hgt0(x,z);for(const pl of carves)for(let i=0;i<pl.length-1;i++){const a=pl[i],b=pl[i+1],dx=b[0]-a[0],dz=b[2]-a[2],u=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz)));
+    if(Math.hypot(x-a[0]-u*dx,z-a[2]-u*dz)<16){const cy=a[1]+(b[1]-a[1])*u;if(h>cy-14&&h<cy+16)h=cy-14}}return h};
 
   const faceCol=(geo,fn)=>{geo=geo.toNonIndexed();const p=geo.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i+=3){const col=fn((p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,(p.getY(i)+p.getY(i+1)+p.getY(i+2))/3,(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3);for(let k=0;k<3;k++){c[(i+k)*3]=col.r;c[(i+k)*3+1]=col.g;c[(i+k)*3+2]=col.b}}geo.setAttribute('color',new T.BufferAttribute(c,3));geo.computeVertexNormals();return geo};
 
@@ -319,12 +323,13 @@ if(window.THREE)try{
   const cav=(r,a,h)=>new T.Vector3(CV.x+Math.cos(a)*r,CV.F+h,CV.z+Math.sin(a)*r);
   const V3=(x,y,z)=>new T.Vector3(x,y,z);
   const ENT=cav(wallR(209),Math.PI/2,209),EXT=cav(wallR(209),0,209);
-  const MA=V3(0,hgt(0,-270)+7,-270),MB=V3(230,hgt(230,-1295)+7,-1295);
+  const MA=V3(0,hgt0(0,-175)+6,-175),MB=V3(230,hgt0(230,-1295)+7,-1295);
+  carves.push([[0,MA.y,-165],[0,MA.y,-200],[-4,MA.y-4,-228],[-30,MA.y-45,-272]],[[222,MB.y,-1299],[262,MB.y-3,-1285],[288,MB.y-30,-1270]]);
   for(let z=30;z>=-300;z-=15)clr(0,z,15);clr(MA.x,MA.z,45);clr(MB.x,MB.z,50);
   for(let i=0;i<=10;i++){const f=i/10;clr(MB.x+(S3.library.p.x-MB.x)*f,MB.z+(S3.library.p.z-MB.z)*f,20)}
 
   /* ground: one huge faceted landscape */
-  const PATCH=[['glade',190,130],['citadel',470,150],['hollow',230,100],['vale',230,100],['isles',330,110]];
+  const PATCH=[['glade',260,175],['citadel',470,150],['hollow',230,100],['vale',230,100],['isles',330,110]];
   const ALP=[0x5f7a44,0x6a8a4a,0x4f6a3c,0x7a8a50],ROCK=[0x7a7f80,0x6a7072,0x8a8f8c],FIELD=[0xd8b84a,0x9ab84e,0x7a8a3a,0xb89a5a,0x6fa04a];
   const isRoad=(x,z)=>{const dx=x-CC[0],dz=z-CC[1],r=Math.hypot(dx,dz);if(Math.abs(r-122)<5||Math.abs(r-210)<5)return r<420;if(r<98||r>430)return false;const a=Math.atan2(dz,dx),k=Math.round(a/(Math.PI/3));return Math.abs(a-k*Math.PI/3)*r<5};
   const groundCol=(x,y,z)=>{
@@ -339,7 +344,7 @@ if(window.THREE)try{
   const gMat=new T.MeshPhongMaterial({vertexColors:true,flatShading:true,shininess:0});
   /* coarse land everywhere, sunk a little under the detailed patches around each place */
   {const gp=new T.PlaneGeometry(8400,8400,250,250);gp.rotateX(-Math.PI/2);gp.translate(0,0,-250);const pa=gp.attributes.position;
-    for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i);let sink=0;for(const [k,h] of PATCH){const c=P[k].c,d=Math.max(Math.abs(x-c[0]),Math.abs(z-c[1]));sink=Math.max(sink,ss(h-4,h-45,d))}pa.setY(i,hgt(x,z)-sink*8+rnd(-.4,.4))}
+    for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i);let sink=0;for(const [k,h] of PATCH){const c=P[k].c,d=Math.max(Math.abs(x-c[0]),Math.abs(z-c[1]));sink=Math.max(sink,d<h-.5?1:0)}pa.setY(i,hgt(x,z)-sink*7+rnd(-.4,.4))}
     scene.add(new T.Mesh(faceCol(gp,groundCol),gMat))}
   for(const [k,h,n] of PATCH){const c=P[k].c,gp=new T.PlaneGeometry(h*2,h*2,n,n);gp.rotateX(-Math.PI/2);gp.translate(c[0],0,c[1]);const pa=gp.attributes.position;
     for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i),edge=Math.max(Math.abs(x-c[0]),Math.abs(z-c[1]))>h-1;pa.setY(i,hgt(x,z)+(edge?0:rnd(-.25,.25)))}
@@ -350,7 +355,7 @@ if(window.THREE)try{
   const snowMat={m:new T.MeshPhongMaterial({color:0xf2f6f8,flatShading:true,shininess:0,fog:false}),base:C(0xf2f6f8)};
   for(let i=0;i<54;i++){const a=i/54*6.283+rnd(-.05,.05),d=rnd(3700,4500),x=Math.cos(a)*d,z=Math.sin(a)*d-250,h=rnd(700,1600),r=rnd(450,800),sg=pick([5,6,7]);
     const g=new T.ConeGeometry(r,h,sg);const m=new T.Mesh(g,pick(ringMats).m);m.position.set(x,h/2-80,z);m.rotation.y=rnd(0,3);scene.add(m);
-    const cap=new T.Mesh(new T.ConeGeometry(r*.3,h*.3,sg),snowMat.m);cap.position.set(x,h-80-h*.15+1,z);cap.rotation.y=m.rotation.y;scene.add(cap)}
+    const cap=new T.Mesh(new T.ConeGeometry(r*.3*1.05,h*.3*1.05,sg),snowMat.m);cap.position.set(x,h-80-h*.315/2+3,z);cap.rotation.y=m.rotation.y;scene.add(cap)}
 
   /* instanced batches */
   const G={ico:new T.IcosahedronGeometry(1,0),cone:new T.ConeGeometry(1,1,6),cyl:new T.CylinderGeometry(.6,1,1,5),dode:new T.DodecahedronGeometry(1,0),oct:new T.OctahedronGeometry(1,0),box:new T.BoxGeometry(1,1,1),hex:new T.CylinderGeometry(1,1,1,6),hex8:new T.CylinderGeometry(1,1,1,8),cap:new T.ConeGeometry(1,1,8),pyr:new T.ConeGeometry(1,1,4)};
@@ -379,7 +384,7 @@ if(window.THREE)try{
   wild(900,(x,z,y)=>rock(x,z,y,rnd(4,16),pick(ROCK)));
   wild(260,(x,z,y)=>{if(y<25||y>170)return false;const h=rnd(35,95),r=rnd(6,14);BT.cone.add(x,y+h/2-4,z,r,h,r,pick(ROCK),rand()*6);if(rand()<.5)BT.cone.add(x+r*.9,y+h*.3-4,z+r*.4,r*.6,h*.55,r*.6,pick(ROCK))});
   wild(45,(x,z,y)=>{if(y>70||y<LAKE+3)return false;const n=Math.floor(rnd(5,13));for(let k=0;k<n;k++){const hx=x+rnd(-28,28),hz=z+rnd(-28,28),hy=hgt(hx,hz),w=rnd(4,7),h=rnd(3,5),yaw=rnd(0,6);BT.box.add(hx,hy+h/2,hz,w,h,w,pick([0xe8dcc0,0xd8c8a8,0xc9b89a]),yaw);BT.pyr.add(hx,hy+h+w*.3,hz,w*.78,w*.6,w*.78,pick([0xa25a3f,0x8a4a3a,0x6a4a3a]),yaw+.785)}
-    const fx=x+rnd(-60,60),fz=z+rnd(-60,60);for(let k=0;k<4;k++){const px=fx+rnd(-30,30),pz=fz+rnd(-30,30);BT.box.add(px,hgt(px,pz)+.3,pz,rnd(22,40),.8,rnd(18,30),pick([0xd8b84a,0x9ab84e,0xb89a5a]),rnd(0,3))}});
+    const fx=x+rnd(-60,60),fz=z+rnd(-60,60);for(let k=0;k<4;k++){const px=fx+rnd(-30,30),pz=fz+rnd(-30,30);BT.box.add(px,hgt(px,pz)+.3+k*.18,pz,rnd(22,40),.8,rnd(18,30),pick([0xd8b84a,0x9ab84e,0xb89a5a]),rnd(0,3))}});
   const lakeM=new T.MeshPhongMaterial({color:0x3f98b8,specular:0x99ddee,shininess:80,flatShading:true,transparent:true,opacity:.9});
   wild(34,(x,z,y)=>{if(y>80||y<LAKE+4)return false;const r=rnd(35,90),m=new T.Mesh(new T.CylinderGeometry(r,r,1,14),lakeM);m.position.set(x,y+3,z);m.rotation.y=rnd(0,3);scene.add(m)});
   /* Firefly Glade */
@@ -534,7 +539,7 @@ if(window.THREE)try{
     if(rand()<.3){const cx=x-Math.cos(face)*hr*.4,cz=z-Math.sin(face)*hr*.4;BT.box.add(cx,y+hh+hr*.9,cz,1.6,5,1.6,0x6a6458,0);smokeSrc.push(V3(cx,y+hh+hr*1.5,cz))}};
   const plaza=(h,a)=>{const t=TERR[h],r=t.rin-9,[x,y,z]=at(r,a,h);
     const m=new T.Mesh(G.hex8,mat(0x968672));m.position.set(x,y-1.5,z);m.scale.set(19,3,19);scene.add(m);
-    BT.box.add(...at(r,a,h+.2),37,.3,37,0x6fae5a,0); /* mossy floor patch */
+    BT.hex.add(x,y+.25,z,17.5,.5,17.5,0x6fae5a,0); /* mossy floor */
     hearth(x,y,z,true);
     for(let k=0;k<7;k++){const q=k/7*6.283+.2;BT.box.add(x+Math.cos(q)*10,y+.7,z+Math.sin(q)*10,1.4,1.4,6,0x7a5a36,-q)}
     for(let k=0;k<9;k++){const q=rnd(0,6.283),d=rnd(6,14);person(x+Math.cos(q)*d,y,z+Math.sin(q)*d,q)}
@@ -543,7 +548,7 @@ if(window.THREE)try{
   // terraces: stone ledges with a parapet, homes against the cliff, gardens at the edge, crystal lamps, kitchens
   for(const h of [40,95,150,205,255,300]){const rw=wallR(h)-3,depth=h>250?32:44,rin=rw-depth,n=56;TERR[h]={h,rw,rin,depth};let lamp=[];
     for(let i=0;i<n;i++){const a=i/n*6.283;if(nearHole(a,h)){lamp=[];continue}const rm=(rw+rin)/2,len=2*Math.PI*rm/n+1.5,[x,,z]=at(rm,a,h);
-      BT.box.add(x,CV.F+h-4,z,depth,8,len,pick([0x8a7a68,0x7a6c5c,0x968672]),-a);BT.box.add(x,CV.F+h+.2,z,depth,.6,len,pick([0x5f9a4a,0x6fae5a,0x7a8a5a]),-a);
+      BT.box.add(x,CV.F+h-4,z,depth,8,len,pick([0x8a7a68,0x7a6c5c,0x968672]),-a);BT.box.add(x,CV.F+h+.2,z,depth-1.2,.6,len-.4,pick([0x5f9a4a,0x6fae5a,0x7a8a5a]),-a);
       BT.box.add(...at(rin+.8,a,h+1.4),1.4,2.4,len,0x7a6c5c,-a);
       const y=CV.F+h+.5,slot=i%4;
       if(slot!==3){const [hx,,hz]=at(rw-rnd(9,13),a+rnd(-.015,.015),h);hut(hx,y,hz,a+Math.PI)}
@@ -595,16 +600,22 @@ if(window.THREE)try{
   // waterfalls from ledges high on the wall
   [[.6,300],[2.9,290],[4.4,310]].forEach(([a,h])=>{const r=wallR(h)-10,m=new T.Mesh(new T.PlaneGeometry(9,h),fallM);m.position.set(CV.x+Math.cos(a)*r,CV.F+h/2,CV.z+Math.sin(a)*r);m.lookAt(CV.x,CV.F+h/2,CV.z);scene.add(m)});
   // tunnels: rough rock tubes lined with pastel crystals; rock outcrops frame both cave mouths
-  const tunA=new T.CatmullRomCurve3([MA.clone(),V3(-8,MA.y-12,-305),V3(-55,MA.y-60,-335),V3(-80,(MA.y+ENT.y)/2,-395),V3(-35,ENT.y+55,-445),ENT.clone()],false,'centripetal');
-  const tunB=new T.CatmullRomCurve3([EXT.clone(),V3(420,CV.F+225,-850),V3(470,CV.F+245,-990),V3(420,CV.F+270,-1150),V3(330,(CV.F+270+MB.y)/2,-1235),V3(270,MB.y-22,-1278),MB.clone()],false,'centripetal');
+  const tunA=new T.CatmullRomCurve3([MA.clone(),V3(0,MA.y,-200),V3(-4,MA.y-4,-228),V3(-30,MA.y-45,-272),V3(-80,(MA.y+ENT.y)/2,-345),V3(-35,ENT.y+55,-445),ENT.clone()],false,'centripetal');
+  const tunB=new T.CatmullRomCurve3([EXT.clone(),V3(420,CV.F+225,-850),V3(470,CV.F+245,-990),V3(420,CV.F+270,-1150),V3(330,(CV.F+270+MB.y)/2,-1235),V3(288,MB.y-30,-1270),V3(262,MB.y-3,-1285),MB.clone()],false,'centripetal');
   const tubeMat=new T.MeshPhongMaterial({vertexColors:true,flatShading:true,shininess:0,side:T.BackSide});
   for(const cu of [tunA,tunB]){const g=new T.TubeGeometry(cu,170,13,9,false),pa=g.attributes.position;for(let i=0;i<pa.count;i++)pa.setXYZ(i,pa.getX(i)+rnd(-1.4,1.4),pa.getY(i)+rnd(-1.4,1.4),pa.getZ(i)+rnd(-1.4,1.4));
     const m=new T.Mesh(faceCol(g,()=>C(rand()<.12?pick([0x6a5a7a,0x7a6a8a]):pick([0x4a4238,0x5a5044,0x3e3a34])).offsetHSL(0,0,rnd(-.03,.03))),tubeMat);m.frustumCulled=false;scene.add(m);
     for(let t=.06;t<.96;t+=.035){const p=cu.getPointAt(t),tg=cu.getTangentAt(t),n=V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).cross(tg).normalize();const q=p.addScaledVector(n,10.5);crys(q.x,q.z,q.y-.6,1.1,pick(PASTEL))}
     for(let t=.04;t<.98;t+=.03){const p=cu.getPointAt(t),tg=cu.getTangentAt(t),up=V3(0,1,0).addScaledVector(tg,-tg.y).normalize();const q=p.clone().addScaledVector(up,9.5);BT.trunk.add(q.x,q.y+1.2,q.z,.12,2.4,.12,0x4a3a26,0);glowBall.add(q.x,q.y-.4,q.z,.9,1.3,.9,0xffd88a)}}
-  const outcrop=(M,dir)=>{const d=dir.clone().normalize(),side=V3(-d.z,0,d.x);for(let k=0;k<11;k++){const a=-.3+k/10*(Math.PI+.6),p=M.clone().addScaledVector(side,Math.cos(a)*24).add(V3(0,Math.sin(a)*20+4,0)).addScaledVector(d,rnd(2,10));rock(p.x,p.z,p.y-6,rnd(9,16),pick(ROCK))}
-    for(let k=0;k<9;k++){const p=M.clone().addScaledVector(d,rnd(15,60)).addScaledVector(side,rnd(-35,35));rock(p.x,p.z,M.y+rnd(10,32),rnd(14,26),pick(ROCK))}};
-  outcrop(MA,V3(0,0,-1));outcrop(MB,V3(40,0,17));
+  // cave mouths: an arch of boulders round the opening, rock walls either side, a roof over the first stretch, a mound behind; every rock rests on the ground
+  const outcrop=(M,cu,fromStart)=>{const len=cu.getLength(),pt=d=>cu.getPointAt(fromStart?Math.min(1,d/len):Math.max(0,1-d/len));
+    const d0=pt(20).sub(M).setY(0).normalize(),side=V3(-d0.z,0,d0.x);
+    for(let k=0;k<13;k++){const a=-.25+k/12*(Math.PI+.5),p=M.clone().addScaledVector(side,Math.cos(a)*23).add(V3(0,Math.sin(a)*19+3,0)).addScaledVector(d0,rnd(2,6));const s=rnd(9,14);rock(p.x,p.z,Math.max(p.y-6,hgt(p.x,p.z)),s,pick(ROCK))}
+    for(let d=8;d<=40;d+=8){const c=pt(d),g=hgt(c.x,c.z);
+      for(const sd of [-1,1]){const q=c.clone().addScaledVector(side,sd*rnd(22,28));rock(q.x,q.z,hgt(q.x,q.z),rnd(12,19),pick(ROCK))}
+      if(c.y+13>g-6){const s=rnd(13,17);rock(c.x,c.z,Math.max(g,c.y+13)+s*.1,s,pick(ROCK))}}
+  };
+  outcrop(MA,tunA,true);outcrop(MB,tunB,false);
   // drifting pink motes around the tree
   {const n=380,pos=new Float32Array(n*3),bs=[];for(let i=0;i<n;i++){const a=rnd(0,6.283),r=rnd(20,300);bs.push([CV.x+Math.cos(a)*r,CV.F+rnd(15,340),CV.z+Math.sin(a)*r,rnd(0,6)])}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));const p=new T.Points(g,new T.PointsMaterial({size:1.6,map:glow,color:0xffc8f0,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));p.frustumCulled=false;scene.add(p);
@@ -647,7 +658,7 @@ if(window.THREE)try{
 
   /* login cinematic: Glade → cave → cavern around the tree of life → cave → out into the Citadel valley */
   let cine=null,CINE=null;
-  const buildCine=()=>{const st=S3.picker.p,en=S3.library.p,pts=[st.clone(),V3(0,st.y+5,-40),V3(0,(st.y+MA.y)/2+6,-150),V3(MA.x,MA.y+1,MA.z+30)];
+  const buildCine=()=>{const st=S3.picker.p,en=S3.library.p,pts=[st.clone(),V3(0,st.y+3,-50),V3(0,MA.y+3,-125),V3(MA.x,MA.y+1,MA.z+25)];
     for(let i=0;i<=12;i++)pts.push(tunA.getPointAt(i/12));
     pts.push(cav(255,Math.PI/2,200));
     for(let a=Math.PI/2+.35;a<Math.PI*2-.3;a+=.3){const u=(a-Math.PI/2)/(1.5*Math.PI);pts.push(cav(232+14*Math.sin(u*Math.PI*3),a,200-75*Math.sin(u*Math.PI)))}
