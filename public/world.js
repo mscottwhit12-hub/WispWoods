@@ -393,7 +393,7 @@ if(window.THREE)try{
 
   /* flights: climb, rocket across the land, dive in */
   const cp=new T.Vector3(),cl=new T.Vector3();let fl=null,started=false,calm=1;
-  W3.goTo=v=>{cine=null;const s=S3[v]||S3.picker,name=P[s.k].name;
+  W3.goTo=v=>{cine=null;if(roam){roam=null;keys.clear()}const s=S3[v]||S3.picker,name=P[s.k].name;
     if(!started||W3.still){cp.copy(s.p);cl.copy(s.l);fl=null;W3.onArrive(name);return}
     const a=cp.clone(),b=s.p.clone(),dist=Math.hypot(b.x-a.x,b.z-a.z);
     if(dist<2){fl={simple:1,t:0,dur:.8,p0:a,p1:b,l0:cl.clone(),l1:s.l.clone(),name};return}
@@ -425,6 +425,19 @@ if(window.THREE)try{
   W3.inCinematic=()=>!!cine;
   const clT=new T.Vector3();
 
+  /* free roam: arrows/WASD move, mouse looks, Space/Shift up/down, 1–5 speed */
+  let roam=null;const keys=new Set(),SPEEDS=[0,10,30,90,260,750];
+  const tunPts=[...[0,1].flatMap(i=>[tunA,tunB][i].getSpacedPoints(160))];
+  const inCaves=p=>{const dh=Math.hypot(p.x-CV.x,p.z-CV.z);if(dh<CV.R&&p.y>CV.F&&p.y<CV.F+CV.H)return 'cavern';for(const q of tunPts)if(q.distanceToSquared(p)<169)return 'tunnel';return null};
+  W3.roam=on=>{if(on){cine=null;fl=null;const d=cl.clone().sub(cp).normalize();roam={yaw:Math.atan2(d.x,d.z),pitch:Math.asin(Math.max(-1,Math.min(1,d.y))),speed:3,v:new T.Vector3()};W3.paused=false;W3.onArrive('')}else roam=null;keys.clear();return !!roam};
+  W3.look=(dx,dy)=>{if(!roam)return;roam.yaw-=dx*.0025;roam.pitch=Math.max(-1.45,Math.min(1.45,roam.pitch-dy*.0025))};
+  W3.roamSpeed=()=>roam?roam.speed:0;
+  const MOVE=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight'];
+  addEventListener('keydown',e=>{if(!roam||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||''))return;
+    if(/^Digit[1-5]$/.test(e.code)||/^Numpad[1-5]$/.test(e.code)){roam.speed=+e.code.slice(-1);W3.onRoamSpeed&&W3.onRoamSpeed(roam.speed)}
+    if(MOVE.includes(e.code)){keys.add(e.code);e.preventDefault()}});
+  addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
+
   let mx=0,my=0;addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
   const size=()=>{R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};size();addEventListener('resize',size);
   let last=performance.now(),t=0,placed=false;
@@ -441,9 +454,16 @@ if(window.THREE)try{
       if(f<.03)clT.lerpVectors(S3.picker.l,ah,ss(0,.03,f));else if(f>.93)clT.lerpVectors(ah,S3.library.l,ss(.93,1,f));else clT.copy(ah);
       cl.lerp(clT,f>.985?1:1-Math.exp(-raw*7));
       if(cine.t>=cine.T){const d=cine.done;cine=null;cp.copy(S3.library.p);cl.copy(S3.library.l);d&&d()}}
+    if(roam){const f=V3(Math.sin(roam.yaw)*Math.cos(roam.pitch),Math.sin(roam.pitch),Math.cos(roam.yaw)*Math.cos(roam.pitch)),r=V3(-Math.cos(roam.yaw),0,Math.sin(roam.yaw)),mv=V3();
+      if(keys.has('ArrowUp')||keys.has('KeyW'))mv.add(f);if(keys.has('ArrowDown')||keys.has('KeyS'))mv.sub(f);if(keys.has('ArrowLeft')||keys.has('KeyA'))mv.sub(r);if(keys.has('ArrowRight')||keys.has('KeyD'))mv.add(r);
+      if(keys.has('Space'))mv.y+=1;if(keys.has('ShiftLeft')||keys.has('ShiftRight'))mv.y-=1;
+      if(mv.lengthSq()>0)mv.normalize().multiplyScalar(SPEEDS[roam.speed]);roam.v.lerp(mv,1-Math.exp(-raw*6));cp.addScaledVector(roam.v,raw);
+      {const dx=cp.x,dz=cp.z+250,d=Math.hypot(dx,dz);if(d>3300){cp.x=dx/d*3300;cp.z=dz/d*3300-250}}cp.y=Math.min(2000,cp.y);
+      const g=hgt(cp.x,cp.z)+2.5;if(cp.y<g){const c=inCaves(cp);if(c==='cavern')cp.y=Math.max(cp.y,CV.F+3);else if(!c)cp.y=g}
+      cl.copy(cp).add(f)}
     cam.fov=55+12*rush;cam.updateProjectionMatrix();scene.fog.far=(1600+500*rush)*(1-under)+900*under;scene.fog.near=140*(1-under)+25*under;
     if(!W3.still)t+=dt;
-    calm+=((fl||cine||W3.still?0:1)-calm)*Math.min(1,dt*1.5);
+    calm+=((fl||cine||roam||W3.still?0:1)-calm)*Math.min(1,dt*1.5);
     cam.position.set(cp.x+(Math.sin(t*.12)*.8+mx*1.6)*calm,cp.y+(Math.sin(t*.17)*.3-my*.8)*calm,cp.z);cam.lookAt(cl);sky.position.copy(cam.position);
     blend(cp);
     if(!W3.still||!placed){placed=true;

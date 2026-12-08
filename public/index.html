@@ -45,6 +45,11 @@ body.cine #ui,body.cine #place{opacity:0;pointer-events:none}
 #ui{transition:opacity .6s}
 #replay{position:fixed;left:20px;top:92px;z-index:3}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:6;transition:opacity .45s}#fade.on{opacity:1}
+body.roam #ui,body.roam #place,body.roam #replay{opacity:0;pointer-events:none}
+#roamHud{position:fixed;left:16px;bottom:14px;z-index:4;display:none;max-width:min(560px,calc(100vw - 32px));padding:12px 14px;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--ink);background:rgba(8,18,15,.72);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px)}
+body.roam #roamHud{display:flex}
+#roamHud kbd{font:700 12px Nunito,sans-serif;padding:2px 6px;border-radius:5px;border:1px solid var(--line);background:rgba(255,255,255,.06)}
+body.roam #bg{cursor:grab}
 #place{position:fixed;right:16px;bottom:10px;z-index:3;font:700 15px Cinzel,serif;letter-spacing:2px;color:var(--ink);text-shadow:0 2px 8px rgba(0,0,0,.7);opacity:0;transform:translateY(6px);transition:opacity .8s,transform .8s;pointer-events:none}
 #place.show{opacity:1;transform:none}#place.gone{display:none}
 </style>
@@ -52,6 +57,11 @@ body.cine #ui,body.cine #place{opacity:0;pointer-events:none}
 <canvas id="bg" aria-hidden="true"></canvas>
 <div id="shade"></div>
 <div id="place" aria-live="polite"></div>
+<div id="roamHud" role="region" aria-label="Free roam controls">
+  <b style="font-family:Cinzel,serif;letter-spacing:1px">Exploring</b>
+  <span><kbd>↑↓←→</kbd> move · <kbd>Space</kbd>/<kbd>Shift</kbd> up/down · mouse to look (click to lock) · <kbd>1</kbd>–<kbd>5</kbd> speed: <b id="roamSpd">3</b> · <kbd>Esc</kbd> exit</span>
+  <button class="btn" id="roamExit" type="button" style="min-height:36px">Exit</button>
+</div>
 <div id="fade" aria-hidden="true"></div>
 <button id="replay" class="btn hidden" type="button">↻ Replay cinematic</button>
 
@@ -80,6 +90,7 @@ body.cine #ui,body.cine #place{opacity:0;pointer-events:none}
     </div>
     <div class="tools">
       <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9B39D" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search games" aria-label="Search games"></label>
+      <button class="btn" id="roamBtn" type="button" title="Fly around the world freely">✦ Explore</button>
       <button class="btn" id="motionBtn" aria-pressed="false" title="Still background">Motion: on</button>
       <button class="mini" id="me" aria-label="Switch profile"></button>
     </div>

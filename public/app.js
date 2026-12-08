@@ -78,6 +78,19 @@ $('replay').onclick=()=>{$('fade').classList.add('on');setTimeout(()=>{playCinem
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('cine'))W3.skipCinematic()});
 addEventListener('pointerdown',()=>{if(document.body.classList.contains('cine'))W3.skipCinematic()});
 
+/* free roam: hide the UI, look with the mouse (pointer lock, or drag), move with the arrows, 1–5 speed */
+let roamFrom=null,drag=null;
+function startRoam(){if(!W3.roam)return;roamFrom=view;W3.roam(true);document.body.classList.add('roam');$('roamSpd').textContent='3';
+  try{const p=$('bg').requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}}
+function endRoam(){if(!document.body.classList.contains('roam'))return;W3.roam(false);document.body.classList.remove('roam');try{document.exitPointerLock&&document.exitPointerLock()}catch(e){}const v=roamFrom||'library';roamFrom=null;go(v)}
+W3.onRoamSpeed=n=>{$('roamSpd').textContent=n};
+$('roamBtn').onclick=startRoam;$('roamExit').onclick=e=>{e.stopPropagation();endRoam()};
+$('bg').addEventListener('mousedown',e=>{if(!document.body.classList.contains('roam'))return;if(document.pointerLockElement!==$('bg')){try{const p=$('bg').requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(x){}}drag={x:e.clientX,y:e.clientY}});
+addEventListener('mouseup',()=>{drag=null});
+addEventListener('mousemove',e=>{if(!document.body.classList.contains('roam'))return;if(document.pointerLockElement===$('bg'))W3.look(e.movementX,e.movementY);else if(drag){W3.look(e.clientX-drag.x,e.clientY-drag.y);drag={x:e.clientX,y:e.clientY}}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('roam')&&document.pointerLockElement!==$('bg'))endRoam()});
+let hadLock=false;document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===$('bg');if(hadLock&&!on&&document.body.classList.contains('roam'))endRoam();hadLock=on});
+
 /* ---------- profiles ---------- */
 function initials(n) { const w = String(n).trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); }
 const gemHTML = (p) => `<div class="gemwrap"><div class="gem" style="--c:${esc(p.color)}"><b>${esc(initials(p.name))}</b></div>${p.admin ? '<span class="badge">ADMIN</span>' : ''}</div>`;

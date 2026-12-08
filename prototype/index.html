@@ -44,6 +44,11 @@ body.cine #ui,body.cine #place{opacity:0;pointer-events:none}
 #ui{transition:opacity .6s}
 #replay{position:fixed;left:20px;top:92px;z-index:3}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:6;transition:opacity .45s}#fade.on{opacity:1}
+body.roam #ui,body.roam #place,body.roam #replay{opacity:0;pointer-events:none}
+#roamHud{position:fixed;left:16px;bottom:14px;z-index:4;display:none;max-width:min(560px,calc(100vw - 32px));padding:12px 14px;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--ink);background:rgba(8,18,15,.72);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px)}
+body.roam #roamHud{display:flex}
+#roamHud kbd{font:700 12px Nunito,sans-serif;padding:2px 6px;border-radius:5px;border:1px solid var(--line);background:rgba(255,255,255,.06)}
+body.roam #bg{cursor:grab}
 #place{position:fixed;right:16px;bottom:10px;z-index:3;font:700 15px Cinzel,serif;letter-spacing:2px;color:var(--ink);text-shadow:0 2px 8px rgba(0,0,0,.7);opacity:0;transform:translateY(6px);transition:opacity .8s,transform .8s;pointer-events:none}
 #place.show{opacity:1;transform:none}#place.gone{display:none}
 .proto{position:fixed;left:12px;bottom:10px;z-index:3;font-size:12px;color:var(--mut);background:rgba(8,18,15,.7);padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
@@ -52,6 +57,11 @@ body.cine #ui,body.cine #place{opacity:0;pointer-events:none}
 <canvas id="bg" aria-hidden="true"></canvas>
 <div id="shade"></div>
 <div id="place" aria-live="polite"></div>
+<div id="roamHud" role="region" aria-label="Free roam controls">
+  <b style="font-family:Cinzel,serif;letter-spacing:1px">Exploring</b>
+  <span><kbd>↑↓←→</kbd> move · <kbd>Space</kbd>/<kbd>Shift</kbd> up/down · mouse to look (click to lock) · <kbd>1</kbd>–<kbd>5</kbd> speed: <b id="roamSpd">3</b> · <kbd>Esc</kbd> exit</span>
+  <button class="btn" id="roamExit" type="button" style="min-height:36px">Exit</button>
+</div>
 <div id="fade" aria-hidden="true"></div>
 <button id="replay" class="btn hidden" type="button">↻ Replay cinematic</button>
 <div class="proto">Prototype: profiles, games and GitHub checks are simulated in this page</div>
@@ -80,6 +90,7 @@ body.cine #ui,body.cine #place{opacity:0;pointer-events:none}
     </div>
     <div class="tools">
       <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9B39D" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search games" aria-label="Search games"></label>
+      <button class="btn" id="roamBtn" type="button" title="Fly around the world freely">✦ Explore</button>
       <button class="btn" id="motionBtn" aria-pressed="false" title="Still background">Motion: on</button>
       <button class="mini" id="me" aria-label="Switch profile"></button>
     </div>
@@ -642,7 +653,7 @@ if(window.THREE)try{
 
   /* flights: climb, rocket across the land, dive in */
   const cp=new T.Vector3(),cl=new T.Vector3();let fl=null,started=false,calm=1;
-  W3.goTo=v=>{cine=null;const s=S3[v]||S3.picker,name=P[s.k].name;
+  W3.goTo=v=>{cine=null;if(roam){roam=null;keys.clear()}const s=S3[v]||S3.picker,name=P[s.k].name;
     if(!started||W3.still){cp.copy(s.p);cl.copy(s.l);fl=null;W3.onArrive(name);return}
     const a=cp.clone(),b=s.p.clone(),dist=Math.hypot(b.x-a.x,b.z-a.z);
     if(dist<2){fl={simple:1,t:0,dur:.8,p0:a,p1:b,l0:cl.clone(),l1:s.l.clone(),name};return}
@@ -674,6 +685,19 @@ if(window.THREE)try{
   W3.inCinematic=()=>!!cine;
   const clT=new T.Vector3();
 
+  /* free roam: arrows/WASD move, mouse looks, Space/Shift up/down, 1–5 speed */
+  let roam=null;const keys=new Set(),SPEEDS=[0,10,30,90,260,750];
+  const tunPts=[...[0,1].flatMap(i=>[tunA,tunB][i].getSpacedPoints(160))];
+  const inCaves=p=>{const dh=Math.hypot(p.x-CV.x,p.z-CV.z);if(dh<CV.R&&p.y>CV.F&&p.y<CV.F+CV.H)return 'cavern';for(const q of tunPts)if(q.distanceToSquared(p)<169)return 'tunnel';return null};
+  W3.roam=on=>{if(on){cine=null;fl=null;const d=cl.clone().sub(cp).normalize();roam={yaw:Math.atan2(d.x,d.z),pitch:Math.asin(Math.max(-1,Math.min(1,d.y))),speed:3,v:new T.Vector3()};W3.paused=false;W3.onArrive('')}else roam=null;keys.clear();return !!roam};
+  W3.look=(dx,dy)=>{if(!roam)return;roam.yaw-=dx*.0025;roam.pitch=Math.max(-1.45,Math.min(1.45,roam.pitch-dy*.0025))};
+  W3.roamSpeed=()=>roam?roam.speed:0;
+  const MOVE=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight'];
+  addEventListener('keydown',e=>{if(!roam||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||''))return;
+    if(/^Digit[1-5]$/.test(e.code)||/^Numpad[1-5]$/.test(e.code)){roam.speed=+e.code.slice(-1);W3.onRoamSpeed&&W3.onRoamSpeed(roam.speed)}
+    if(MOVE.includes(e.code)){keys.add(e.code);e.preventDefault()}});
+  addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
+
   let mx=0,my=0;addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
   const size=()=>{R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};size();addEventListener('resize',size);
   let last=performance.now(),t=0,placed=false;
@@ -690,9 +714,16 @@ if(window.THREE)try{
       if(f<.03)clT.lerpVectors(S3.picker.l,ah,ss(0,.03,f));else if(f>.93)clT.lerpVectors(ah,S3.library.l,ss(.93,1,f));else clT.copy(ah);
       cl.lerp(clT,f>.985?1:1-Math.exp(-raw*7));
       if(cine.t>=cine.T){const d=cine.done;cine=null;cp.copy(S3.library.p);cl.copy(S3.library.l);d&&d()}}
+    if(roam){const f=V3(Math.sin(roam.yaw)*Math.cos(roam.pitch),Math.sin(roam.pitch),Math.cos(roam.yaw)*Math.cos(roam.pitch)),r=V3(-Math.cos(roam.yaw),0,Math.sin(roam.yaw)),mv=V3();
+      if(keys.has('ArrowUp')||keys.has('KeyW'))mv.add(f);if(keys.has('ArrowDown')||keys.has('KeyS'))mv.sub(f);if(keys.has('ArrowLeft')||keys.has('KeyA'))mv.sub(r);if(keys.has('ArrowRight')||keys.has('KeyD'))mv.add(r);
+      if(keys.has('Space'))mv.y+=1;if(keys.has('ShiftLeft')||keys.has('ShiftRight'))mv.y-=1;
+      if(mv.lengthSq()>0)mv.normalize().multiplyScalar(SPEEDS[roam.speed]);roam.v.lerp(mv,1-Math.exp(-raw*6));cp.addScaledVector(roam.v,raw);
+      {const dx=cp.x,dz=cp.z+250,d=Math.hypot(dx,dz);if(d>3300){cp.x=dx/d*3300;cp.z=dz/d*3300-250}}cp.y=Math.min(2000,cp.y);
+      const g=hgt(cp.x,cp.z)+2.5;if(cp.y<g){const c=inCaves(cp);if(c==='cavern')cp.y=Math.max(cp.y,CV.F+3);else if(!c)cp.y=g}
+      cl.copy(cp).add(f)}
     cam.fov=55+12*rush;cam.updateProjectionMatrix();scene.fog.far=(1600+500*rush)*(1-under)+900*under;scene.fog.near=140*(1-under)+25*under;
     if(!W3.still)t+=dt;
-    calm+=((fl||cine||W3.still?0:1)-calm)*Math.min(1,dt*1.5);
+    calm+=((fl||cine||roam||W3.still?0:1)-calm)*Math.min(1,dt*1.5);
     cam.position.set(cp.x+(Math.sin(t*.12)*.8+mx*1.6)*calm,cp.y+(Math.sin(t*.17)*.3-my*.8)*calm,cp.z);cam.lookAt(cl);sky.position.copy(cam.position);
     blend(cp);
     if(!W3.still||!placed){placed=true;
@@ -720,6 +751,19 @@ function playCinematic(){
 $('replay').onclick=()=>{$('fade').classList.add('on');setTimeout(()=>{playCinematic();setTimeout(()=>$('fade').classList.remove('on'),120)},460)};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('cine'))W3.skipCinematic()});
 addEventListener('pointerdown',()=>{if(document.body.classList.contains('cine'))W3.skipCinematic()});
+
+/* free roam: hide the UI, look with the mouse (pointer lock, or drag), move with the arrows, 1–5 speed */
+let roamFrom=null,drag=null;
+function startRoam(){if(!W3.roam)return;roamFrom=view;W3.roam(true);document.body.classList.add('roam');$('roamSpd').textContent='3';
+  try{const p=$('bg').requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}}
+function endRoam(){if(!document.body.classList.contains('roam'))return;W3.roam(false);document.body.classList.remove('roam');try{document.exitPointerLock&&document.exitPointerLock()}catch(e){}const v=roamFrom||'library';roamFrom=null;go(v)}
+W3.onRoamSpeed=n=>{$('roamSpd').textContent=n};
+$('roamBtn').onclick=startRoam;$('roamExit').onclick=e=>{e.stopPropagation();endRoam()};
+$('bg').addEventListener('mousedown',e=>{if(!document.body.classList.contains('roam'))return;if(document.pointerLockElement!==$('bg')){try{const p=$('bg').requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(x){}}drag={x:e.clientX,y:e.clientY}});
+addEventListener('mouseup',()=>{drag=null});
+addEventListener('mousemove',e=>{if(!document.body.classList.contains('roam'))return;if(document.pointerLockElement===$('bg'))W3.look(e.movementX,e.movementY);else if(drag){W3.look(e.clientX-drag.x,e.clientY-drag.y);drag={x:e.clientX,y:e.clientY}}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('roam')&&document.pointerLockElement!==$('bg'))endRoam()});
+let hadLock=false;document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===$('bg');if(hadLock&&!on&&document.body.classList.contains('roam'))endRoam();hadLock=on});
 /* ---------- views ---------- */
 const VIEWS=['picker','library','play','manage','add','create'];
 function go(v){
