@@ -184,8 +184,9 @@ function openGame(id) {
   $('pTitle').textContent = current.name; $('pVer').textContent = 'v' + current.version; $('pSaved').textContent = '';
   frame = document.createElement('iframe');
   frame.title = current.name;
-  frame.setAttribute('sandbox', 'allow-scripts allow-pointer-lock');
-  frame.setAttribute('allow', 'fullscreen; gamepad; autoplay');
+  // No allow-same-origin on purpose: it would let a game act as the signed-in profile on the Wispwoods API.
+  frame.setAttribute('sandbox', 'allow-scripts allow-pointer-lock allow-downloads');
+  frame.setAttribute('allow', 'fullscreen; gamepad; autoplay; clipboard-write');
   frame.src = `/games/${encodeURIComponent(id)}/`;
   $('stage').replaceChildren(frame);
   api('POST', `/api/games/${encodeURIComponent(id)}/played`).catch(() => {});

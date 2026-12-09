@@ -90,7 +90,9 @@ Wispwoods runs each game in a sandboxed frame with no origin of its own. In prac
 
 - **Browser storage does not persist.** `localStorage` and `sessionStorage` work but only in memory (gone when the game closes); IndexedDB, the Cache API and cookies are unavailable. Keep progress in `Wispwoods.save` / `load`.
 - Your own files load fine with relative paths (`fetch('./levels/1.json')`, images, audio, `.wasm`, ES modules).
-- No popups, new windows, form submission, downloads or top-level navigation.
+- No popups, new windows, form submission or top-level navigation.
+- **Downloads work:** e.g. a file built in the browser and saved with `<a download href="blob:...">`.
+- **Clipboard:** copy is allowed, but browsers only offer `navigator.clipboard` on HTTPS. Over the plain `http://` tailnet address it is missing, so check for it and offer a fallback (show the text selected so the player can press Ctrl+C).
 - Pointer lock, gamepads and audio work. Fullscreen: Wispwoods has a Fullscreen button; don't rely on your own.
 - No outside network requests.
 
